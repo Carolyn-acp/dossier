@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useApplicationsStore } from '@/features/applications/store'
 import { resumeFromRow } from '@/features/fixes/data'
+import { useFixesStore } from '@/features/fixes/store'
 import { searchJobs } from '@/lib/api'
 import type { Job } from '@/types/schemas'
 
@@ -75,62 +76,100 @@ function salary(j: Job) {
   return `${s.currency} ${range}${s.period !== 'unknown' ? `/${s.period}` : ''}`
 }
 
+/** Feature 3: open fix suggestions for this job (the store keeps it if it isn't in the DB). */
+const router = useRouter()
+const fixesStore = useFixesStore()
+function openFixes(job: Job) {
+  fixesStore.rememberJob(job)
+  router.push(`/jobs/${encodeURIComponent(job.id)}/fixes`)
+}
+
+const SOURCE_NAMES: Record<string, string> = {
+  mycareersfuture: 'MyCareersFuture',
+  adzuna: 'Adzuna',
+  manual: 'Manual',
+}
+const sourceName = (source: string) => SOURCE_NAMES[source] ?? source
+
 onMounted(loadContext)
 </script>
 
 <template>
-  <h1 class="mb-4 text-2xl font-semibold">Jobs</h1>
-
-  <form class="mb-4 flex flex-wrap items-end gap-3 rounded bg-white p-4" @submit.prevent="search">
-    <label class="text-sm">
-      Keywords
-      <input v-model="keywords" class="mt-1 block rounded border px-2 py-1" />
-    </label>
-    <label class="text-sm">
-      Location
-      <input v-model="location" class="mt-1 block rounded border px-2 py-1" />
-    </label>
-    <button
-      class="rounded bg-black px-4 py-1.5 text-sm text-white disabled:opacity-50"
-      :disabled="loading"
-    >
-      {{ loading ? 'Searching…' : 'Search' }}
-    </button>
-  </form>
-
-  <p v-if="!resumes.length" class="mb-4 rounded bg-yellow-50 p-3 text-sm">
-    You need a resume before you can save jobs.
-    <RouterLink to="/resume" class="underline">Add one on the Resume page</RouterLink>.
-  </p>
-  <label v-else class="mb-4 block text-sm">
-    Save applications with resume:
-    <select v-model="resumeId" class="ml-2 rounded border px-2 py-1">
-      <option v-for="r in resumes" :key="r.id" :value="r.id">{{ r.label }}</option>
-    </select>
-  </label>
-
-  <p v-if="error" class="mb-4 text-sm text-red-600">{{ error }}</p>
-  <p v-if="searched && !jobs.length" class="text-sm text-gray-500">No jobs found.</p>
-
-  <ul class="space-y-3">
-    <li v-for="j in jobs" :key="j.id" class="rounded border bg-white p-4">
-      <div class="font-medium">{{ j.title }} — {{ j.company || 'Unknown company' }}</div>
-      <div class="text-sm text-gray-500">
-        {{ [j.location, j.type, salary(j), j.source].filter(Boolean).join(' · ') }}
+  <div class="space-y-6">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Jobs</h1>
+        <p class="page-subtitle">Search MyCareersFuture and Adzuna, then tailor and save.</p>
       </div>
-      <p class="mt-2 line-clamp-3 text-sm">{{ j.description }}</p>
-      <div class="mt-3 flex items-center gap-4 text-sm">
-        <a :href="j.applyUrl" target="_blank" rel="noopener" class="underline">View posting ↗</a>
-        <span v-if="isSaved(j.id)" class="text-green-700">Saved ✓</span>
-        <button
-          v-else
-          class="rounded border px-3 py-1 disabled:opacity-50"
-          :disabled="!resumeId || saving === j.id"
-          @click="save(j)"
-        >
-          {{ saving === j.id ? 'Saving…' : 'Save to applications' }}
-        </button>
+    </div>
+
+    <form class="card flex flex-wrap items-end gap-3" @submit.prevent="search">
+      <div class="min-w-48 flex-1">
+        <label class="field-label" for="kw">Keywords</label>
+        <input id="kw" v-model="keywords" class="input" placeholder="e.g. data analyst intern" />
       </div>
-    </li>
-  </ul>
+      <div class="min-w-40 flex-1">
+        <label class="field-label" for="loc">Location</label>
+        <input id="loc" v-model="location" class="input" placeholder="Singapore" />
+      </div>
+      <button class="btn-primary" :disabled="loading">
+        {{ loading ? 'Searching…' : 'Search' }}
+      </button>
+    </form>
+
+    <p v-if="!resumes.length" class="alert-warn">
+      You need a resume before you can save jobs.
+      <RouterLink to="/resume" class="link">Add one on the Resume page</RouterLink>.
+    </p>
+    <div v-else class="flex flex-wrap items-center gap-2 text-sm">
+      <label for="resume-pick" class="text-fg-muted">Save applications with</label>
+      <select id="resume-pick" v-model="resumeId" class="input w-auto py-1.5">
+        <option v-for="r in resumes" :key="r.id" :value="r.id">{{ r.label }}</option>
+      </select>
+    </div>
+
+    <p v-if="error" class="alert-error">{{ error }}</p>
+    <p v-if="searched && !jobs.length" class="card text-center text-sm text-fg-subtle">
+      No jobs found. Try broader keywords.
+    </p>
+
+    <ul class="space-y-3">
+      <li
+        v-for="j in jobs"
+        :key="j.id"
+        class="card transition-shadow hover:border-brand-400/25 hover:bg-surface-2/50"
+      >
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="font-semibold text-fg">{{ j.title }}</h2>
+            <p class="text-sm text-fg-subtle">{{ j.company || 'Unknown company' }}</p>
+          </div>
+          <span class="badge bg-surface-2 text-fg-muted">{{ sourceName(j.source) }}</span>
+        </div>
+        <div class="mt-2 flex flex-wrap gap-1.5 text-xs">
+          <span v-if="j.location" class="badge bg-brand-500/10 text-accent">{{ j.location }}</span>
+          <span v-if="j.type !== 'unknown'" class="badge bg-brand-500/10 text-accent capitalize">{{
+            j.type
+          }}</span>
+          <span v-if="salary(j)" class="badge bg-brand-500/10 text-accent">{{ salary(j) }}</span>
+        </div>
+        <p class="mt-3 line-clamp-3 text-sm text-fg-muted">{{ j.description }}</p>
+        <div class="mt-4 flex flex-wrap items-center gap-2">
+          <button class="btn-primary btn-sm" @click="openFixes(j)">Suggest fixes</button>
+          <span v-if="isSaved(j.id)" class="badge bg-emerald-500/10 text-emerald-fg">Saved ✓</span>
+          <button
+            v-else
+            class="btn-secondary btn-sm"
+            :disabled="!resumeId || saving === j.id"
+            @click="save(j)"
+          >
+            {{ saving === j.id ? 'Saving…' : 'Save to applications' }}
+          </button>
+          <a :href="j.applyUrl" target="_blank" rel="noopener" class="link ml-auto text-sm"
+            >View posting ↗</a
+          >
+        </div>
+      </li>
+    </ul>
+  </div>
 </template>
