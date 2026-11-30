@@ -18,8 +18,8 @@ async function invoke<TResponse>(name: string, body: Record<string, unknown>): P
   return data
 }
 
-export function parseResume(rawText: string): Promise<ParsedResume> {
-  return invoke<ParsedResume>('parse-resume', { rawText })
+export function parseResume(rawText: string, label?: string): Promise<ParsedResume> {
+  return invoke<ParsedResume>('parse-resume', { rawText, label })
 }
 
 export function searchJobs(query: SearchQuery): Promise<Job[]> {

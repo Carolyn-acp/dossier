@@ -33,11 +33,20 @@ export const useAuthStore = defineStore('auth', () => {
     return data.session === null
   }
 
+  /** Redirects the browser to Google; the session is restored on return (see init). */
+  async function signInWithGoogle() {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/resume` },
+    })
+    if (error) throw error
+  }
+
   async function signOut() {
     const { error } = await supabase.auth.signOut()
     if (error) throw error
     session.value = null
   }
 
-  return { session, user, isAuthenticated, init, signIn, signUp, signOut }
+  return { session, user, isAuthenticated, init, signIn, signUp, signInWithGoogle, signOut }
 })

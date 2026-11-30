@@ -1,9 +1,9 @@
 // Server-side LLM helper. The API key lives only in Edge Function secrets, never in the frontend.
 //
 // Env vars:
-//   LLM_PROVIDER  "anthropic" (default). Add other providers in callLLM's switch.
+//   LLM_PROVIDER  "anthropic" (default) or "gemini"
 //   LLM_API_KEY   provider API key (required)
-//   LLM_MODEL     model id (default: claude-opus-5-5)
+//   LLM_MODEL     model id (defaults: claude-opus-5-5 / gemini-3.5-flash). Must match the provider.
 import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0'
 
 const DEFAULT_MODEL = 'claude-opus-5-5'
@@ -62,11 +62,55 @@ export async function callLLM<T = unknown>(opts: CallLLMOptions): Promise<T> {
     case 'anthropic':
       text = await callAnthropic(apiKey, system, opts.prompt, opts.maxTokens ?? 16000)
       break
+    case 'gemini':
+      text = await callGemini(apiKey, system, opts.prompt, opts.maxTokens ?? 16000)
+      break
     default:
-      throw new LLMError(`Unsupported LLM_PROVIDER "${provider}". Only "anthropic" is implemented.`)
+      throw new LLMError(`Unsupported LLM_PROVIDER "${provider}". Use "anthropic" or "gemini".`)
   }
 
   return parseJson<T>(text)
+}
+
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash'
+
+/** Gemini via its REST API (no SDK). Free-tier keys from https://aistudio.google.com work. */
+async function callGemini(apiKey: string, system: string, prompt: string, maxTokens: number) {
+  const model = Deno.env.get('LLM_MODEL') || DEFAULT_GEMINI_MODEL
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
+  const init = {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { maxOutputTokens: maxTokens, responseMimeType: 'application/json' },
+    }),
+  }
+
+  // 429 (rate limit) and 503 (overloaded) are usually momentary: retry with backoff.
+  let res = await fetch(url, init)
+  for (const waitMs of [2000, 5000, 10000]) {
+    if (res.status !== 503 && res.status !== 429) break
+    await new Promise((r) => setTimeout(r, waitMs))
+    res = await fetch(url, init)
+  }
+  if (!res.ok) {
+    throw new LLMError(`Gemini ${res.status}: ${(await res.text()).slice(0, 400)}`)
+  }
+
+  const data = await res.json()
+  const candidate = data?.candidates?.[0]
+  if (!candidate) {
+    const reason = data?.promptFeedback?.blockReason
+    throw new LLMError(`Gemini returned no answer${reason ? ` (blocked: ${reason})` : ''}`)
+  }
+  if (candidate.finishReason === 'MAX_TOKENS') {
+    throw new LLMError('LLM output was truncated (max_tokens reached); raise maxTokens')
+  }
+  const text = (candidate.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('')
+  if (!text) throw new LLMError(`Gemini returned empty output (${candidate.finishReason ?? '?'})`)
+  return text
 }
 
 async function callAnthropic(apiKey: string, system: string, prompt: string, maxTokens: number) {

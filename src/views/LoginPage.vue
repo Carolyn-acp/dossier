@@ -14,6 +14,15 @@ const loading = ref(false)
 const error = ref<string | null>(null)
 const info = ref<string | null>(null)
 
+async function google() {
+  error.value = null
+  try {
+    await auth.signInWithGoogle()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  }
+}
+
 async function submit() {
   loading.value = true
   error.value = null
@@ -43,6 +52,10 @@ async function submit() {
   <div class="flex min-h-screen items-center justify-center bg-gray-50">
     <form class="w-full max-w-sm space-y-4 rounded border bg-white p-6" @submit.prevent="submit">
       <h1 class="text-xl font-semibold">{{ mode === 'signin' ? 'Sign in' : 'Create account' }}</h1>
+      <button type="button" class="w-full rounded border py-2 hover:bg-gray-50" @click="google">
+        Continue with Google
+      </button>
+      <p class="text-center text-xs text-gray-400">or use email</p>
       <input
         v-model="email"
         type="email"
