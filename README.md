@@ -63,10 +63,11 @@ supabase functions deploy            # deploys every function in supabase/functi
 | `call-llm`       | `{ "test": true }` / `{ "live": true }` | hardcoded JSON / a tiny real LLM call |
 | `parse-resume`   | `{ rawText }`                | `ParsedResume` (stub)                     |
 | `search-jobs`    | `SearchQuery`                | `Job[]` (MyCareersFuture + Adzuna)        |
-| `generate-fixes` | `{ resumeId, jobId }`        | `FixSuggestion` (stub)                    |
+| `generate-fixes` | `{ resumeId, jobId, coverLetter?, coverLetterOnly?, resume?, job? }` | `FixSuggestion & { id }`; saved to `fix_suggestions` when both resume and job are DB rows. Send `resume`/`job` inline when they aren't stored yet |
 
 Every function requires a signed-in user's JWT, which `supabase.functions.invoke` sends automatically.
 Local testing: `supabase functions serve --env-file supabase/.env`.
+Unit tests (no Deno needed): `node --test supabase/functions/generate-fixes/logic.test.ts src/features/applications/__tests__/status.test.ts`.
 
 Smoke test from the browser console once you're signed in:
 `(await import('/src/lib/api.ts')).pingLLM().then(console.log)`

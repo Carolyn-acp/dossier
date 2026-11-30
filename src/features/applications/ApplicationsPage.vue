@@ -1,128 +1,124 @@
 <script setup lang="ts">
-// The app never submits anything. The user applies on the employer's site themselves, then
-// confirms here. "submitted" requires reviewed_at (also enforced by a DB trigger).
-import { onMounted, ref } from 'vue'
+// Feature 4: application tracker (Saved → Prepared → Reviewed → Submitted → outcome).
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { supabase } from '@/lib/supabase'
 import type { ApplicationStatus } from '@/types/schemas'
+import { useApplicationsStore } from './store'
+import { isExpired, isSent, STATUS_LABEL, STATUSES } from './status'
+import { STATUS_CLASS } from './statusStyle'
 
-interface Row {
-  id: string
-  status: ApplicationStatus
-  notes: string | null
-  reviewed_at: string | null
-  submitted_at: string | null
-  updated_at: string
-  jobs: { id: string; title: string; company: string; location: string; apply_url: string } | null
-  resumes: { label: string } | null
-}
+const store = useApplicationsStore()
+const loading = ref(!store.loaded)
+const filter = ref<ApplicationStatus | 'all'>('all')
 
-const rows = ref<Row[]>([])
-const loading = ref(true)
-const error = ref('')
-
-async function load() {
-  loading.value = true
-  const { data, error: err } = await supabase
-    .from('applications')
-    .select(
-      'id,status,notes,reviewed_at,submitted_at,updated_at,jobs(id,title,company,location,apply_url),resumes(label)',
-    )
-    .order('updated_at', { ascending: false })
-    .returns<Row[]>()
-  if (err) error.value = err.message
-  else rows.value = data ?? []
+onMounted(async () => {
+  await store.load(true)
   loading.value = false
+})
+
+const counts = computed(() => {
+  const c = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<ApplicationStatus, number>
+  for (const e of store.entries) c[e.app.status]++
+  return c
+})
+
+const visible = computed(() =>
+  filter.value === 'all'
+    ? store.entries
+    : store.entries.filter((e) => e.app.status === filter.value),
+)
+
+const nextStep: Record<ApplicationStatus, string> = {
+  saved: 'Prepare',
+  prepared: 'Review',
+  reviewed: 'Submit',
+  submitted: 'Open',
+  interview: 'Open',
+  rejected: 'Open',
 }
 
-async function update(row: Row, patch: Record<string, unknown>) {
-  error.value = ''
-  const { error: err } = await supabase.from('applications').update(patch).eq('id', row.id)
-  if (err) error.value = err.message
-  else await load()
-}
-
-const markReviewed = (r: Row) =>
-  update(r, { status: 'reviewed', reviewed_at: new Date().toISOString() })
-
-function markSubmitted(r: Row) {
-  if (!confirm('Confirm you have submitted this application yourself on the employer site?')) return
-  return update(r, { status: 'submitted', submitted_at: new Date().toISOString() })
-}
-
-async function remove(r: Row) {
-  if (!confirm('Remove this application?')) return
-  const { error: err } = await supabase.from('applications').delete().eq('id', r.id)
-  if (err) error.value = err.message
-  else await load()
-}
-
-const badge: Record<ApplicationStatus, string> = {
-  saved: 'bg-gray-100 text-gray-700',
-  prepared: 'bg-blue-100 text-blue-700',
-  reviewed: 'bg-yellow-100 text-yellow-800',
-  submitted: 'bg-green-100 text-green-700',
-  rejected: 'bg-red-100 text-red-700',
-  interview: 'bg-purple-100 text-purple-700',
-}
-
-onMounted(load)
+const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleDateString() : '')
 </script>
 
 <template>
-  <h1 class="mb-4 text-2xl font-semibold">Applications</h1>
-  <p v-if="error" class="mb-4 text-sm text-red-600">{{ error }}</p>
-  <p v-if="loading" class="text-sm text-gray-500">Loading…</p>
-  <p v-else-if="!rows.length" class="text-sm text-gray-500">
-    No applications yet. Search on the
-    <RouterLink to="/jobs" class="underline">Jobs page</RouterLink>
-    and click “Save to applications”.
-  </p>
+  <div class="space-y-6">
+    <h1 class="text-2xl font-semibold">Applications</h1>
 
-  <ul class="space-y-3">
-    <li v-for="r in rows" :key="r.id" class="rounded border bg-white p-4">
-      <div class="flex items-start justify-between gap-3">
-        <div>
-          <div class="font-medium">{{ r.jobs?.title }} — {{ r.jobs?.company }}</div>
-          <div class="text-sm text-gray-500">
-            {{ r.jobs?.location }} · resume: {{ r.resumes?.label }}
-          </div>
-        </div>
-        <span class="rounded px-2 py-0.5 text-xs" :class="badge[r.status]">{{ r.status }}</span>
-      </div>
+    <p class="text-sm text-gray-600">
+      Dossier never submits for you. Each application is reviewed by you, then you apply on the
+      employer's own page.
+    </p>
 
-      <div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
-        <a v-if="r.jobs" :href="r.jobs.apply_url" target="_blank" rel="noopener" class="underline">
-          Open posting ↗
-        </a>
-        <RouterLink v-if="r.jobs" :to="`/jobs/${r.jobs.id}/fixes`" class="underline">
-          Suggest fixes
-        </RouterLink>
+    <p v-if="loading" class="text-sm text-gray-500">Loading…</p>
 
+    <template v-else>
+      <p v-if="store.loadError" class="rounded bg-amber-50 p-3 text-sm text-amber-900">
+        Couldn't load saved applications ({{ store.loadError }}). Showing ones on this device only.
+      </p>
+
+      <!-- Status filter -->
+      <div class="flex flex-wrap gap-2 text-sm">
         <button
-          v-if="r.status === 'saved' || r.status === 'prepared'"
-          class="rounded border px-3 py-1"
-          @click="markReviewed(r)"
+          class="rounded-full border px-3 py-1"
+          :class="filter === 'all' ? 'border-gray-900 bg-gray-900 text-white' : 'bg-white'"
+          @click="filter = 'all'"
         >
-          I’ve reviewed this
+          All {{ store.entries.length }}
         </button>
         <button
-          v-if="r.status === 'reviewed'"
-          class="rounded bg-black px-3 py-1 text-white"
-          @click="markSubmitted(r)"
+          v-for="s in STATUSES"
+          :key="s"
+          class="rounded-full border px-3 py-1"
+          :class="filter === s ? 'border-gray-900 bg-gray-900 text-white' : 'bg-white'"
+          @click="filter = s"
         >
-          I submitted it
+          {{ STATUS_LABEL[s] }} {{ counts[s] }}
         </button>
-        <template v-if="r.status === 'submitted'">
-          <button class="rounded border px-3 py-1" @click="update(r, { status: 'interview' })">
-            Got interview
-          </button>
-          <button class="rounded border px-3 py-1" @click="update(r, { status: 'rejected' })">
-            Rejected
-          </button>
-        </template>
-        <button class="ml-auto text-gray-500 underline" @click="remove(r)">Remove</button>
       </div>
-    </li>
-  </ul>
+
+      <div v-if="!store.entries.length" class="rounded border bg-white p-4 text-sm">
+        No applications yet. Open a job's
+        <RouterLink to="/jobs" class="underline">fix suggestions</RouterLink> and click “Prepare
+        application”.
+      </div>
+      <p v-else-if="!visible.length" class="text-sm text-gray-500">
+        Nothing is {{ STATUS_LABEL[filter as ApplicationStatus].toLowerCase() }}.
+      </p>
+
+      <ul class="space-y-2">
+        <li v-for="e in visible" :key="e.app.id">
+          <RouterLink
+            :to="`/applications/${e.app.id}`"
+            class="flex items-center gap-4 rounded border bg-white p-4 hover:border-gray-400"
+          >
+            <div class="min-w-0 flex-1">
+              <div class="truncate font-medium">{{ e.job.title }}</div>
+              <div class="truncate text-sm text-gray-500">
+                {{ e.job.company || 'Unknown company' }} · {{ e.resume?.label ?? 'Resume missing' }}
+              </div>
+              <div class="mt-1 flex flex-wrap gap-2 text-xs">
+                <span v-if="isExpired(e.job) && !isSent(e.app)" class="text-red-700">
+                  Closed {{ fmt(e.job.expiresAt) }}
+                </span>
+                <span v-if="e.local" class="text-gray-500">On this device only</span>
+                <span class="text-gray-400">
+                  {{
+                    e.app.submittedAt
+                      ? `Submitted ${fmt(e.app.submittedAt)}`
+                      : `Updated ${fmt(e.app.updatedAt)}`
+                  }}
+                </span>
+              </div>
+            </div>
+            <span :class="['rounded px-2 py-0.5 text-xs', STATUS_CLASS[e.app.status]]">
+              {{ STATUS_LABEL[e.app.status] }}
+            </span>
+            <span class="w-16 text-right text-sm text-gray-600"
+              >{{ nextStep[e.app.status] }} →</span
+            >
+          </RouterLink>
+        </li>
+      </ul>
+    </template>
+  </div>
 </template>

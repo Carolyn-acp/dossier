@@ -2,6 +2,8 @@
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { supabase } from '@/lib/supabase'
+import { useApplicationsStore } from '@/features/applications/store'
+import { resumeFromRow } from '@/features/fixes/data'
 import { searchJobs } from '@/lib/api'
 import type { Job } from '@/types/schemas'
 
@@ -14,18 +16,19 @@ const searched = ref(false)
 
 const resumes = ref<{ id: string; label: string }[]>([])
 const resumeId = ref('')
-const savedJobIds = ref(new Set<string>())
+const store = useApplicationsStore()
 const saving = ref<string | null>(null)
 
 async function loadContext() {
-  const [r, a] = await Promise.all([
+  const [r] = await Promise.all([
     supabase.from('resumes').select('id,label').order('created_at', { ascending: false }),
-    supabase.from('applications').select('job_id'),
+    store.load(),
   ])
   resumes.value = r.data ?? []
   resumeId.value = resumes.value[0]?.id ?? ''
-  savedJobIds.value = new Set((a.data ?? []).map((x) => x.job_id as string))
 }
+
+const isSaved = (jobId: string) => store.entries.some((e) => e.job.id === jobId)
 
 async function search() {
   const words = keywords.value.split(/[,\s]+/).filter(Boolean)
@@ -45,20 +48,24 @@ async function search() {
   }
 }
 
+/** Creates the application through the shared store so the Applications page stays in sync. */
 async function save(job: Job) {
   if (!resumeId.value) return
   saving.value = job.id
   error.value = ''
-  const { data: userData } = await supabase.auth.getUser()
-  const { error: err } = await supabase.from('applications').insert({
-    user_id: userData.user?.id,
-    job_id: job.id,
-    resume_id: resumeId.value,
-    status: 'saved',
-  })
-  if (err) error.value = err.message
-  else savedJobIds.value = new Set([...savedJobIds.value, job.id])
-  saving.value = null
+  try {
+    const { data, error: err } = await supabase
+      .from('resumes')
+      .select('*')
+      .eq('id', resumeId.value)
+      .single()
+    if (err) throw err
+    await store.create({ job, resume: resumeFromRow(data) })
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : 'Could not save'
+  } finally {
+    saving.value = null
+  }
 }
 
 function salary(j: Job) {
@@ -114,7 +121,7 @@ onMounted(loadContext)
       <p class="mt-2 line-clamp-3 text-sm">{{ j.description }}</p>
       <div class="mt-3 flex items-center gap-4 text-sm">
         <a :href="j.applyUrl" target="_blank" rel="noopener" class="underline">View posting ↗</a>
-        <span v-if="savedJobIds.has(j.id)" class="text-green-700">Saved ✓</span>
+        <span v-if="isSaved(j.id)" class="text-green-700">Saved ✓</span>
         <button
           v-else
           class="rounded border px-3 py-1 disabled:opacity-50"
