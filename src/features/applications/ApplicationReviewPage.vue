@@ -210,114 +210,138 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
 
 <template>
   <div class="space-y-6">
-    <RouterLink to="/applications" class="text-sm text-gray-600 underline"
-      >← Applications</RouterLink
-    >
+    <RouterLink to="/applications" class="link text-sm">← Applications</RouterLink>
 
-    <p v-if="loading" class="text-sm text-gray-500">Loading…</p>
-    <div v-else-if="!entry || !app || !job" class="rounded border bg-white p-4 text-sm">
-      Application not found.
-    </div>
+    <p v-if="loading" class="text-sm text-fg-subtle">Loading…</p>
+    <div v-else-if="!entry || !app || !job" class="card text-sm">Application not found.</div>
 
     <template v-else>
       <!-- Header -->
-      <section class="rounded border bg-white p-4">
+      <section class="card">
         <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 class="text-xl font-semibold">{{ job.title }}</h1>
-            <div class="text-sm text-gray-500">
+          <div class="min-w-0">
+            <h1 class="page-title">{{ job.title }}</h1>
+            <p class="mt-1 text-sm text-fg-subtle">
               {{ job.company || 'Unknown company' }} · {{ job.location || 'Location not given' }}
-            </div>
+            </p>
             <RouterLink
               :to="`/jobs/${encodeURIComponent(job.id)}/fixes`"
-              class="mr-3 text-sm underline"
-              >Fix suggestions</RouterLink
+              class="link mt-1 inline-block text-sm"
+              >Fix suggestions →</RouterLink
             >
           </div>
-          <div class="text-right">
-            <span :class="['rounded px-2 py-0.5 text-sm', STATUS_CLASS[app.status]]">
+          <div class="flex flex-col items-end gap-1">
+            <span :class="['badge text-sm', STATUS_CLASS[app.status]]">
               {{ STATUS_LABEL[app.status] }}
             </span>
-            <div v-if="entry.local" class="mt-1 text-xs text-gray-500">On this device only</div>
+            <span v-if="entry.local" class="text-xs text-fg-faint">On this device only</span>
           </div>
         </div>
-        <p v-if="isExpired(job) && !locked" class="mt-3 rounded bg-red-50 p-2 text-sm text-red-800">
+        <p v-if="isExpired(job) && !locked" class="alert-error mt-4">
           This posting closed on {{ fmt(job.expiresAt) }}. It may no longer accept applications.
         </p>
 
         <!-- Progress -->
-        <ol class="mt-4 flex items-center gap-2 text-xs">
-          <li v-for="(s, i) in steps" :key="s" class="flex items-center gap-2">
+        <ol class="mt-6 flex items-center">
+          <li
+            v-for="(s, i) in steps"
+            :key="s"
+            class="flex items-center"
+            :class="i < steps.length - 1 ? 'flex-1' : ''"
+          >
+            <div class="flex items-center gap-2">
+              <span
+                class="flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                :class="
+                  i < stepIndex
+                    ? 'bg-brand-600 text-white'
+                    : i === stepIndex
+                      ? 'bg-brand-500/10 text-accent ring-2 ring-brand-600'
+                      : 'bg-surface-2 text-fg-faint'
+                "
+                >{{ i < stepIndex ? '✓' : i + 1 }}</span
+              >
+              <span
+                class="hidden text-sm sm:inline"
+                :class="i <= stepIndex ? 'font-medium text-fg' : 'text-fg-faint'"
+                >{{ STATUS_LABEL[s] }}</span
+              >
+            </div>
             <span
-              class="rounded-full px-2 py-0.5"
-              :class="
-                i < stepIndex
-                  ? 'bg-gray-900 text-white'
-                  : i === stepIndex
-                    ? 'border border-gray-900 font-medium'
-                    : 'text-gray-400'
-              "
-              >{{ i + 1 }}. {{ STATUS_LABEL[s] }}</span
-            >
-            <span v-if="i < steps.length - 1" class="text-gray-300">→</span>
+              v-if="i < steps.length - 1"
+              class="mx-3 h-0.5 flex-1 rounded"
+              :class="i < stepIndex ? 'bg-brand-600' : 'bg-line'"
+            />
           </li>
         </ol>
       </section>
 
-      <p v-if="error" class="rounded bg-red-50 p-3 text-sm text-red-800">{{ error }}</p>
+      <p v-if="error" class="alert-error">{{ error }}</p>
 
       <!-- Step 1: Prepare -->
-      <section class="space-y-5 rounded border bg-white p-4">
-        <div class="flex items-baseline justify-between">
-          <h2 class="font-medium">1. Prepare</h2>
-          <span v-if="locked" class="text-xs text-gray-500">Locked after submitting</span>
+      <section class="card space-y-6">
+        <div class="flex items-center justify-between">
+          <h2 class="card-title flex items-center gap-2">
+            <span
+              class="flex size-6 items-center justify-center rounded-full bg-brand-500/20 text-xs font-semibold text-accent"
+              >1</span
+            >
+            Prepare
+          </h2>
+          <span v-if="locked" class="badge bg-surface-2 text-fg-subtle"
+            >🔒 Locked after submitting</span
+          >
         </div>
 
         <!-- Resume -->
         <div>
-          <label class="mb-1 block text-sm text-gray-600">Resume to send</label>
+          <label class="field-label" for="send-resume">Resume to send</label>
           <div class="flex flex-wrap items-center gap-2">
             <select
+              id="send-resume"
               v-model="draft.resumeId"
-              class="rounded border px-2 py-1 text-sm"
+              class="input w-auto min-w-56"
               :disabled="locked"
             >
               <option v-if="!selectedResume" :value="draft.resumeId">(resume not found)</option>
               <option v-for="r in resumes" :key="r.id" :value="r.id">{{ r.label }}</option>
             </select>
-            <button class="rounded border px-2 py-1 text-sm" @click="showResume = !showResume">
-              {{ showResume ? 'Hide' : 'Preview' }}
+            <button class="btn-secondary btn-sm" @click="showResume = !showResume">
+              {{ showResume ? 'Hide preview' : 'Preview' }}
             </button>
             <button
               v-if="resumeText"
-              class="rounded border px-2 py-1 text-sm"
+              class="btn-secondary btn-sm"
               @click="copy(resumeText, 'resume')"
             >
-              {{ copied === 'resume' ? 'Copied' : 'Copy as text' }}
+              {{ copied === 'resume' ? 'Copied ✓' : 'Copy as text' }}
             </button>
           </div>
           <pre
             v-if="showResume"
-            class="mt-2 max-h-80 overflow-auto rounded bg-gray-50 p-3 text-xs whitespace-pre-wrap"
+            class="mt-3 max-h-80 overflow-auto rounded-lg border border-line bg-surface-2 p-4 text-xs leading-relaxed whitespace-pre-wrap text-fg-muted"
             >{{ resumeText || 'Resume not available.' }}</pre>
         </div>
 
         <!-- Cover letter -->
         <div>
-          <div class="mb-1 flex items-baseline justify-between">
-            <label class="text-sm text-gray-600">Cover letter (optional)</label>
+          <div class="flex items-baseline justify-between">
+            <label class="field-label" for="letter">
+              Cover letter <span class="font-normal text-fg-faint">(optional)</span>
+            </label>
             <button
               v-if="draft.coverLetter"
-              class="text-xs underline"
+              class="link text-xs"
               @click="copy(draft.coverLetter, 'letter')"
             >
-              {{ copied === 'letter' ? 'Copied' : 'Copy' }}
+              {{ copied === 'letter' ? 'Copied ✓' : 'Copy' }}
             </button>
           </div>
           <textarea
+            id="letter"
             v-model="draft.coverLetter"
             rows="8"
-            class="w-full rounded border p-2 text-sm disabled:bg-gray-50"
+            class="input leading-relaxed"
             :disabled="locked"
             placeholder="Write one here, or generate it on the job's fix suggestions page."
           />
@@ -325,142 +349,138 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
 
         <!-- Answers -->
         <div>
-          <label class="mb-1 block text-sm text-gray-600">Answers for the application form</label>
-          <div v-for="(a, i) in draft.answers" :key="i" class="mb-3 rounded border p-3">
-            <div class="flex gap-2">
+          <p class="field-label">Answers for the application form</p>
+          <p v-if="!draft.answers.length" class="mb-3 text-sm text-fg-subtle">
+            No questions yet. Add the ones the employer's form asks.
+          </p>
+          <div
+            v-for="(a, i) in draft.answers"
+            :key="i"
+            class="mb-3 rounded-lg border border-line bg-surface-2/50 p-3"
+          >
+            <div class="flex items-center gap-2">
               <input
                 v-model="a.question"
-                class="flex-1 rounded border px-2 py-1 text-sm font-medium disabled:bg-gray-50"
+                class="input flex-1 font-medium"
                 placeholder="Question"
                 :disabled="locked"
               />
-              <button class="text-xs underline" @click="copy(a.answer, `answer-${i}`)">
-                {{ copied === `answer-${i}` ? 'Copied' : 'Copy' }}
+              <button class="btn-ghost btn-sm" @click="copy(a.answer, `answer-${i}`)">
+                {{ copied === `answer-${i}` ? 'Copied ✓' : 'Copy' }}
               </button>
-              <button
-                v-if="!locked"
-                class="text-xs text-red-700 underline"
-                @click="draft.answers.splice(i, 1)"
-              >
+              <button v-if="!locked" class="btn-danger btn-sm" @click="draft.answers.splice(i, 1)">
                 Remove
               </button>
             </div>
             <textarea
               v-model="a.answer"
               rows="2"
-              class="mt-2 w-full rounded border px-2 py-1 text-sm disabled:bg-gray-50"
+              class="input mt-2"
               placeholder="Your answer"
               :disabled="locked"
             />
           </div>
-          <div v-if="!locked" class="flex gap-3 text-sm">
+          <div v-if="!locked" class="flex flex-wrap gap-2">
             <button
-              class="rounded border px-2 py-1"
+              class="btn-secondary btn-sm"
               @click="draft.answers.push({ question: '', answer: '' })"
             >
-              Add question
+              + Add question
             </button>
-            <button class="rounded border px-2 py-1" @click="addCommonQuestions">
-              Add common questions
+            <button class="btn-secondary btn-sm" @click="addCommonQuestions">
+              + Add common questions
             </button>
           </div>
         </div>
 
-        <div v-if="!locked" class="flex flex-wrap items-center gap-3 border-t pt-4">
+        <div v-if="!locked" class="flex flex-wrap items-center gap-3 border-t border-line pt-5">
           <button
-            class="rounded bg-gray-900 px-4 py-2 text-sm text-white disabled:opacity-50"
+            class="btn-primary"
             :disabled="busy || (!dirty && app.status !== 'saved')"
             @click="savePkg"
           >
             Save package
           </button>
-          <button v-if="dirty" class="text-sm underline" :disabled="busy" @click="resetDraft">
+          <button v-if="dirty" class="btn-ghost" :disabled="busy" @click="resetDraft">
             Discard changes
           </button>
-          <span v-if="dirty && app.status === 'reviewed'" class="text-sm text-amber-800">
+          <span v-if="dirty && app.status === 'reviewed'" class="text-sm text-amber-fg">
             Saving changes means you'll need to review again.
           </span>
         </div>
       </section>
 
       <!-- Step 2: Review -->
-      <section
-        class="space-y-3 rounded border bg-white p-4"
-        :class="app.status === 'saved' ? 'opacity-60' : ''"
-      >
-        <h2 class="font-medium">2. Review</h2>
-        <p v-if="app.status === 'saved'" class="text-sm text-gray-500">Save the package first.</p>
+      <section class="card space-y-4" :class="app.status === 'saved' ? 'opacity-60' : ''">
+        <h2 class="card-title flex items-center gap-2">
+          <span
+            class="flex size-6 items-center justify-center rounded-full bg-brand-500/20 text-xs font-semibold text-accent"
+            >2</span
+          >
+          Review
+        </h2>
+        <p v-if="app.status === 'saved'" class="text-sm text-fg-subtle">Save the package first.</p>
 
         <template v-else-if="app.status === 'prepared'">
-          <ul
-            v-if="warnings.length"
-            class="space-y-1 rounded bg-amber-50 p-3 text-sm text-amber-900"
-          >
+          <ul v-if="warnings.length" class="alert-warn space-y-1">
             <li v-for="w in warnings" :key="w">⚠ {{ w }}</li>
           </ul>
-          <p class="text-sm text-gray-600">
+          <p class="text-sm text-fg-muted">
             Read the resume preview, cover letter and every answer above. Once you confirm, you can
             open the employer's page to apply.
           </p>
-          <label class="flex items-start gap-2 text-sm">
+          <label
+            class="flex items-start gap-3 rounded-lg border p-4 text-sm transition-colors"
+            :class="ticked ? 'border-brand-400/40 bg-brand-500/10' : 'border-line'"
+          >
             <input v-model="ticked" type="checkbox" class="mt-0.5" :disabled="dirty" />
-            <span>
-              I've reviewed this. The resume, cover letter and answers are accurate and ready to
-              send.
+            <span class="text-fg">
+              <span class="font-medium">I've reviewed this.</span> The resume, cover letter and
+              answers are accurate and ready to send.
             </span>
           </label>
-          <button
-            class="rounded bg-gray-900 px-4 py-2 text-sm text-white disabled:opacity-50"
-            :disabled="busy || !ticked || dirty"
-            @click="confirm"
-          >
-            Confirm review
-          </button>
-          <p v-if="dirty" class="text-xs text-gray-500">Save or discard your changes first.</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <button class="btn-primary" :disabled="busy || !ticked || dirty" @click="confirm">
+              Confirm review
+            </button>
+            <p v-if="dirty" class="text-xs text-fg-subtle">Save or discard your changes first.</p>
+          </div>
         </template>
 
-        <p v-else class="text-sm text-green-800">✓ Reviewed {{ fmt(app.reviewedAt) }}</p>
+        <p v-else class="alert-success">✓ Reviewed {{ fmt(app.reviewedAt) }}</p>
       </section>
 
       <!-- Step 3: Submit -->
-      <section
-        class="space-y-3 rounded border bg-white p-4"
-        :class="!app.reviewedAt ? 'opacity-60' : ''"
-      >
-        <h2 class="font-medium">3. Submit on the employer's site</h2>
-        <p v-if="!app.reviewedAt" class="text-sm text-gray-500">Confirm your review first.</p>
+      <section class="card space-y-4" :class="!app.reviewedAt ? 'opacity-60' : ''">
+        <h2 class="card-title flex items-center gap-2">
+          <span
+            class="flex size-6 items-center justify-center rounded-full bg-brand-500/20 text-xs font-semibold text-accent"
+            >3</span
+          >
+          Submit on the employer's site
+        </h2>
+        <p v-if="!app.reviewedAt" class="text-sm text-fg-subtle">Confirm your review first.</p>
 
         <template v-else-if="app.status === 'reviewed'">
-          <p class="text-sm text-gray-600">
+          <p class="text-sm text-fg-muted">
             Dossier doesn't submit for you. This opens the employer's application page in a new tab
             and marks this application Submitted. Use the copy buttons above to fill in the form.
           </p>
-          <button
-            class="rounded bg-green-700 px-4 py-2 text-sm text-white disabled:opacity-50"
-            :disabled="busy || !job.applyUrl"
-            @click="openAndSubmit"
-          >
-            Open application page &amp; mark submitted
+          <button class="btn-primary" :disabled="busy || !job.applyUrl" @click="openAndSubmit">
+            Open application page &amp; mark submitted ↗
           </button>
-          <p v-if="!job.applyUrl" class="text-sm text-red-700">This job has no application link.</p>
+          <p v-if="!job.applyUrl" class="alert-error">This job has no application link.</p>
         </template>
 
         <template v-else-if="locked">
-          <p class="text-sm text-green-800">✓ Submitted {{ fmt(app.submittedAt) }}</p>
-          <div class="flex flex-wrap items-center gap-3 text-sm">
-            <a
-              v-if="job.applyUrl"
-              :href="job.applyUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="underline"
-              >Open application page again</a
-            >
-            <label class="flex items-center gap-2">
+          <p class="alert-success">✓ Submitted {{ fmt(app.submittedAt) }}</p>
+          <div class="flex flex-wrap items-center gap-4 text-sm">
+            <label class="flex items-center gap-2 text-fg-muted" for="outcome">
               Outcome
               <select
+                id="outcome"
                 :value="app.status"
-                class="rounded border px-2 py-1"
+                class="input w-auto py-1.5"
                 :disabled="busy"
                 @change="
                   changeOutcome(
@@ -474,9 +494,17 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
                 <option value="rejected">Rejected</option>
               </select>
             </label>
+            <a
+              v-if="job.applyUrl"
+              :href="job.applyUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="link"
+              >Open application page again ↗</a
+            >
             <button
               v-if="app.status === 'submitted'"
-              class="text-gray-600 underline"
+              class="btn-ghost btn-sm"
               :disabled="busy"
               @click="undo"
             >
@@ -487,20 +515,23 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
       </section>
 
       <!-- Notes -->
-      <section class="rounded border bg-white p-4">
-        <label class="mb-1 block font-medium">Notes</label>
+      <section class="card">
+        <label class="card-title mb-3 block" for="notes">Notes</label>
         <textarea
+          id="notes"
           v-model="notes"
           rows="3"
-          class="w-full rounded border p-2 text-sm"
+          class="input"
           placeholder="Contacts, deadlines, interview dates…"
           @blur="saveNotes"
         />
       </section>
 
-      <button class="text-sm text-red-700 underline" :disabled="busy" @click="remove">
-        Delete application
-      </button>
+      <div class="flex justify-end">
+        <button class="btn-danger btn-sm" :disabled="busy" @click="remove">
+          Delete application
+        </button>
+      </div>
     </template>
   </div>
 </template>

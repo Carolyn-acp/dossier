@@ -1,10 +1,10 @@
 import type { ApplicationStatus } from '@/types/schemas'
 
 export const STATUS_CLASS: Record<ApplicationStatus, string> = {
-  saved: 'bg-gray-100 text-gray-700',
-  prepared: 'bg-blue-100 text-blue-800',
-  reviewed: 'bg-violet-100 text-violet-800',
-  submitted: 'bg-green-100 text-green-800',
-  interview: 'bg-amber-100 text-amber-800',
-  rejected: 'bg-red-100 text-red-800',
+  saved: 'bg-surface-2 text-fg-muted',
+  prepared: 'bg-sky-500/10 text-sky-fg ring-1 ring-sky-500/30',
+  reviewed: 'bg-indigo-500/10 text-indigo-fg ring-1 ring-indigo-500/30',
+  submitted: 'bg-brand-600 text-white',
+  interview: 'bg-emerald-500/10 text-emerald-fg ring-1 ring-emerald-500/30',
+  rejected: 'bg-rose-500/10 text-rose-fg ring-1 ring-rose-500/30',
 }

@@ -42,66 +42,74 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleDateString() : '')
 
 <template>
   <div class="space-y-6">
-    <h1 class="text-2xl font-semibold">Applications</h1>
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Applications</h1>
+        <p class="page-subtitle">
+          Dossier never submits for you. You review each application, then apply on the employer's
+          own page.
+        </p>
+      </div>
+    </div>
 
-    <p class="text-sm text-gray-600">
-      Dossier never submits for you. Each application is reviewed by you, then you apply on the
-      employer's own page.
-    </p>
-
-    <p v-if="loading" class="text-sm text-gray-500">Loading…</p>
+    <p v-if="loading" class="text-sm text-fg-subtle">Loading…</p>
 
     <template v-else>
-      <p v-if="store.loadError" class="rounded bg-amber-50 p-3 text-sm text-amber-900">
+      <p v-if="store.loadError" class="alert-warn">
         Couldn't load saved applications ({{ store.loadError }}). Showing ones on this device only.
       </p>
 
       <!-- Status filter -->
-      <div class="flex flex-wrap gap-2 text-sm">
-        <button
-          class="rounded-full border px-3 py-1"
-          :class="filter === 'all' ? 'border-gray-900 bg-gray-900 text-white' : 'bg-white'"
-          @click="filter = 'all'"
-        >
-          All {{ store.entries.length }}
+      <div class="flex flex-wrap gap-2">
+        <button class="chip" :class="filter === 'all' ? 'chip-active' : ''" @click="filter = 'all'">
+          All
+          <span class="text-xs opacity-70">{{ store.entries.length }}</span>
         </button>
         <button
           v-for="s in STATUSES"
           :key="s"
-          class="rounded-full border px-3 py-1"
-          :class="filter === s ? 'border-gray-900 bg-gray-900 text-white' : 'bg-white'"
+          class="chip"
+          :class="filter === s ? 'chip-active' : ''"
           @click="filter = s"
         >
-          {{ STATUS_LABEL[s] }} {{ counts[s] }}
+          {{ STATUS_LABEL[s] }}
+          <span class="text-xs opacity-70">{{ counts[s] }}</span>
         </button>
       </div>
 
-      <div v-if="!store.entries.length" class="rounded border bg-white p-4 text-sm">
-        No applications yet. Open a job's
-        <RouterLink to="/jobs" class="underline">fix suggestions</RouterLink> and click “Prepare
-        application”.
+      <div v-if="!store.entries.length" class="card py-10 text-center">
+        <p class="font-medium text-fg">No applications yet</p>
+        <p class="mt-1 text-sm text-fg-subtle">
+          Find a job, review the fix suggestions, then click “Prepare application”.
+        </p>
+        <RouterLink to="/jobs" class="btn-primary mt-4">Find jobs</RouterLink>
       </div>
-      <p v-else-if="!visible.length" class="text-sm text-gray-500">
+      <p v-else-if="!visible.length" class="card text-center text-sm text-fg-subtle">
         Nothing is {{ STATUS_LABEL[filter as ApplicationStatus].toLowerCase() }}.
       </p>
 
-      <ul class="space-y-2">
+      <ul class="space-y-3">
         <li v-for="e in visible" :key="e.app.id">
           <RouterLink
             :to="`/applications/${e.app.id}`"
-            class="flex items-center gap-4 rounded border bg-white p-4 hover:border-gray-400"
+            class="card group flex items-center gap-4 transition-all hover:border-brand-400/40 hover:bg-surface-2/50"
           >
             <div class="min-w-0 flex-1">
-              <div class="truncate font-medium">{{ e.job.title }}</div>
-              <div class="truncate text-sm text-gray-500">
+              <div class="truncate font-semibold text-fg">{{ e.job.title }}</div>
+              <div class="truncate text-sm text-fg-subtle">
                 {{ e.job.company || 'Unknown company' }} · {{ e.resume?.label ?? 'Resume missing' }}
               </div>
-              <div class="mt-1 flex flex-wrap gap-2 text-xs">
-                <span v-if="isExpired(e.job) && !isSent(e.app)" class="text-red-700">
+              <div class="mt-2 flex flex-wrap gap-2 text-xs">
+                <span
+                  v-if="isExpired(e.job) && !isSent(e.app)"
+                  class="badge bg-rose-500/10 text-rose-fg"
+                >
                   Closed {{ fmt(e.job.expiresAt) }}
                 </span>
-                <span v-if="e.local" class="text-gray-500">On this device only</span>
-                <span class="text-gray-400">
+                <span v-if="e.local" class="badge bg-surface-2 text-fg-subtle"
+                  >On this device only</span
+                >
+                <span class="py-0.5 text-fg-faint">
                   {{
                     e.app.submittedAt
                       ? `Submitted ${fmt(e.app.submittedAt)}`
@@ -110,10 +118,11 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleDateString() : '')
                 </span>
               </div>
             </div>
-            <span :class="['rounded px-2 py-0.5 text-xs', STATUS_CLASS[e.app.status]]">
+            <span :class="['badge', STATUS_CLASS[e.app.status]]">
               {{ STATUS_LABEL[e.app.status] }}
             </span>
-            <span class="w-16 text-right text-sm text-gray-600"
+            <span
+              class="hidden w-20 text-right text-sm font-medium text-accent group-hover:text-accent sm:inline"
               >{{ nextStep[e.app.status] }} →</span
             >
           </RouterLink>

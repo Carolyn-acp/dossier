@@ -110,9 +110,9 @@ async function generate() {
 }
 
 const importanceClass: Record<string, string> = {
-  high: 'bg-red-100 text-red-800',
-  medium: 'bg-amber-100 text-amber-800',
-  low: 'bg-gray-100 text-gray-700',
+  high: 'bg-rose-500/10 text-rose-fg ring-1 ring-rose-500/30',
+  medium: 'bg-amber-500/10 text-amber-fg ring-1 ring-amber-500/30',
+  low: 'bg-surface-2 text-fg-muted',
 }
 
 /** Rewrites grouped under their experience / project heading, in resume order. */
@@ -268,53 +268,51 @@ async function copy(text: string, what: string) {
 
 <template>
   <div class="space-y-6">
-    <div class="flex items-baseline justify-between gap-4">
-      <h1 class="text-2xl font-semibold">Fix suggestions</h1>
-      <RouterLink to="/fixes" class="text-sm text-gray-600 underline hover:text-gray-900">
-        Summary across jobs
-      </RouterLink>
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Fix suggestions</h1>
+        <p class="page-subtitle">See what this job wants that your resume doesn't show yet.</p>
+      </div>
+      <RouterLink to="/fixes" class="link text-sm">Summary across jobs →</RouterLink>
     </div>
 
-    <p v-if="pageLoading" class="text-sm text-gray-500">Loading…</p>
-    <p v-else-if="pageError" class="rounded bg-red-50 p-3 text-sm text-red-800">{{ pageError }}</p>
+    <p v-if="pageLoading" class="text-sm text-fg-subtle">Loading…</p>
+    <p v-else-if="pageError" class="alert-error">{{ pageError }}</p>
 
-    <div v-else-if="!job" class="rounded border bg-white p-4 text-sm">
+    <div v-else-if="!job" class="card text-sm">
       This job isn't available any more (search results are kept only until the page reloads).
-      <RouterLink to="/jobs" class="underline">Back to jobs</RouterLink>
+      <RouterLink to="/jobs" class="link">Back to jobs</RouterLink>
     </div>
 
     <template v-else>
       <!-- Job + resume picker -->
-      <section class="rounded border bg-white p-4">
+      <section class="card">
         <div class="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div class="font-medium">{{ job.title }}</div>
-            <div class="text-sm text-gray-500">
+          <div class="min-w-0">
+            <h2 class="text-lg font-semibold text-fg">{{ job.title }}</h2>
+            <p class="text-sm text-fg-subtle">
               {{ job.company || 'Unknown company' }} · {{ job.location || 'Location not given' }}
-            </div>
+            </p>
             <a
               v-if="job.applyUrl"
               :href="job.applyUrl"
               target="_blank"
               rel="noopener noreferrer"
-              class="text-sm underline"
-              >View posting</a
+              class="link mt-1 inline-block text-sm"
+              >View posting ↗</a
             >
           </div>
-          <label class="text-sm">
-            <span class="mb-1 block text-gray-500">Resume</span>
-            <select v-model="selectedResumeId" class="rounded border px-2 py-1">
+          <div class="w-full sm:w-64">
+            <label class="field-label" for="fix-resume">Resume</label>
+            <select id="fix-resume" v-model="selectedResumeId" class="input">
               <option v-for="r in resumes" :key="r.id" :value="r.id">
                 {{ r.label }}{{ usingMockResume ? ' (sample)' : '' }}
               </option>
             </select>
-          </label>
+          </div>
         </div>
 
-        <p
-          v-if="usingMockResume || !jobStored"
-          class="mt-3 rounded bg-amber-50 p-2 text-xs text-amber-900"
-        >
+        <p v-if="usingMockResume || !jobStored" class="alert-warn mt-4 text-xs">
           <template v-if="usingMockResume"
             >No saved resumes yet, so the sample resume is used.
           </template>
@@ -322,178 +320,207 @@ async function copy(text: string, what: string) {
           Suggestions work, but they won't be saved.
         </p>
 
-        <div class="mt-4 flex flex-wrap items-center gap-4">
-          <button
-            class="rounded bg-gray-900 px-4 py-2 text-sm text-white disabled:opacity-50"
-            :disabled="generating || !resume"
-            @click="generate"
-          >
+        <div class="mt-5 flex flex-wrap items-center gap-4 border-t border-line pt-4">
+          <button class="btn-primary" :disabled="generating || !resume" @click="generate">
+            <span
+              v-if="generating"
+              class="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+            />
             {{ generating ? 'Analysing…' : fixes ? 'Regenerate suggestions' : 'Suggest fixes' }}
           </button>
-          <label class="flex items-center gap-2 text-sm">
+          <label class="flex items-center gap-2 text-sm text-fg-muted">
             <input v-model="includeCoverLetter" type="checkbox" :disabled="generating" />
             Also write a cover letter
           </label>
-          <span v-if="generating" class="text-xs text-gray-500">This can take up to a minute.</span>
+          <span v-if="generating" class="text-xs text-fg-subtle"
+            >This can take up to a minute.</span
+          >
         </div>
       </section>
 
-      <p v-if="error" class="rounded bg-red-50 p-3 text-sm text-red-800">{{ error }}</p>
+      <p v-if="error" class="alert-error">{{ error }}</p>
 
       <template v-if="fixes">
         <!-- Overall -->
-        <section v-if="fixes.overallNote" class="rounded border-l-4 border-gray-900 bg-white p-4">
-          <p class="text-sm">{{ fixes.overallNote }}</p>
-          <p class="mt-1 text-xs text-gray-400">
-            Generated {{ new Date(fixes.createdAt).toLocaleString()
-            }}{{ fixes.id ? '' : ' · not saved' }}
-          </p>
+        <section v-if="fixes.overallNote" class="alert-info flex gap-3">
+          <span class="text-lg leading-none">💡</span>
+          <div>
+            <p class="text-sm text-fg">{{ fixes.overallNote }}</p>
+            <p class="mt-1 text-xs text-accent/70">
+              Generated {{ new Date(fixes.createdAt).toLocaleString()
+              }}{{ fixes.id ? '' : ' · not saved' }}
+            </p>
+          </div>
         </section>
 
-        <!-- Missing keywords -->
-        <section class="rounded border bg-white p-4">
-          <h2 class="mb-3 font-medium">Missing keywords ({{ fixes.missingKeywords.length }})</h2>
-          <p v-if="!fixes.missingKeywords.length" class="text-sm text-gray-500">
-            Nothing important is missing.
-          </p>
-          <ul class="space-y-2">
-            <li v-for="k in fixes.missingKeywords" :key="k.keyword" class="text-sm">
-              <span class="font-medium">{{ k.keyword }}</span>
-              <span :class="['ml-2 rounded px-1.5 py-0.5 text-xs', importanceClass[k.importance]]">
-                {{ k.importance }}
-              </span>
-              <p v-if="k.tip" class="text-gray-600">{{ k.tip }}</p>
-            </li>
-          </ul>
-        </section>
-
-        <!-- Bullet rewrites -->
-        <section class="rounded border bg-white p-4">
-          <h2 class="mb-1 font-medium">Bullet rewrites ({{ fixes.bulletRewrites.length }})</h2>
-          <p class="mb-3 text-xs text-gray-500">
-            Tick the ones you want in your tailored resume. You can edit the suggested text. Fill in
-            any [placeholders] with real numbers or remove them.
-          </p>
-          <p v-if="!fixes.bulletRewrites.length" class="text-sm text-gray-500">
-            No rewrites suggested for this job.
-          </p>
-          <div v-for="group in rewriteGroups" :key="group.id" class="mb-4 last:mb-0">
-            <h3 class="mb-2 text-sm font-medium text-gray-700">{{ group.heading }}</h3>
-            <div
-              v-for="rw in group.items"
-              :key="rewriteKey(rw)"
-              class="mb-3 rounded border p-3"
-              :class="accepted.has(rewriteKey(rw)) ? 'border-green-300 bg-green-50/40' : ''"
-            >
-              <label class="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  class="mt-1"
-                  :checked="accepted.has(rewriteKey(rw))"
-                  @change="toggle(rw)"
-                />
-                <div class="w-full space-y-2 text-sm">
-                  <p class="text-gray-500 line-through decoration-gray-300">{{ rw.original }}</p>
-                  <textarea
-                    v-model="rw.suggested"
-                    rows="2"
-                    class="w-full rounded border px-2 py-1"
-                  />
-                  <p v-if="rw.reason" class="text-xs text-gray-500">Why: {{ rw.reason }}</p>
+        <div class="grid gap-6 lg:grid-cols-5">
+          <!-- Missing keywords -->
+          <section class="card h-fit lg:col-span-2">
+            <h2 class="card-title mb-4">
+              Missing keywords
+              <span class="ml-1 text-sm font-normal text-fg-faint">{{
+                fixes.missingKeywords.length
+              }}</span>
+            </h2>
+            <p v-if="!fixes.missingKeywords.length" class="text-sm text-fg-subtle">
+              Nothing important is missing.
+            </p>
+            <ul class="space-y-4">
+              <li v-for="k in fixes.missingKeywords" :key="k.keyword">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-medium text-fg">{{ k.keyword }}</span>
+                  <span :class="['badge capitalize', importanceClass[k.importance]]">
+                    {{ k.importance }}
+                  </span>
                 </div>
-              </label>
-            </div>
-          </div>
-        </section>
+                <p v-if="k.tip" class="mt-0.5 text-sm text-fg-subtle">{{ k.tip }}</p>
+              </li>
+            </ul>
+          </section>
 
-        <!-- Tailored resume -->
-        <section class="rounded border bg-white p-4">
-          <h2 class="mb-1 font-medium">Tailored resume</h2>
-          <p class="mb-3 text-sm text-gray-600">
-            {{ acceptedRewrites.length }} rewrite{{ acceptedRewrites.length === 1 ? '' : 's' }}
-            selected. Saving creates a new copy; your original resume is not changed.
-          </p>
-          <div class="flex flex-wrap items-center gap-3">
-            <button
-              v-if="resumeStored"
-              class="rounded bg-gray-900 px-3 py-1.5 text-sm text-white disabled:opacity-50"
-              :disabled="savingTailored || !acceptedRewrites.length || !!tailoredSaved"
-              @click="saveTailored"
-            >
-              {{ tailoredSaved ? 'Saved' : savingTailored ? 'Saving…' : 'Save tailored copy' }}
-            </button>
-            <button class="rounded border px-3 py-1.5 text-sm" @click="showPreview = !showPreview">
-              {{ showPreview ? 'Hide preview' : 'Preview' }}
-            </button>
-            <button
-              v-if="tailored"
-              class="rounded border px-3 py-1.5 text-sm"
-              @click="copy(resumeToText(tailored.resume), 'resume')"
-            >
-              {{ copied === 'resume' ? 'Copied' : 'Copy as text' }}
-            </button>
-            <span v-if="tailoredSaved" class="text-sm text-green-700">
+          <!-- Bullet rewrites -->
+          <section class="card lg:col-span-3">
+            <h2 class="card-title">
+              Bullet rewrites
+              <span class="ml-1 text-sm font-normal text-fg-faint">{{
+                fixes.bulletRewrites.length
+              }}</span>
+            </h2>
+            <p class="mt-1 mb-4 text-xs text-fg-subtle">
+              Tick the ones you want in your tailored resume and edit freely. Fill in any
+              [placeholders] with real numbers or remove them.
+            </p>
+            <p v-if="!fixes.bulletRewrites.length" class="text-sm text-fg-subtle">
+              No rewrites suggested for this job.
+            </p>
+            <div v-for="group in rewriteGroups" :key="group.id" class="mb-5 last:mb-0">
+              <h3 class="section-label mb-2">{{ group.heading }}</h3>
+              <div
+                v-for="rw in group.items"
+                :key="rewriteKey(rw)"
+                class="mb-3 rounded-lg border p-3 transition-colors"
+                :class="
+                  accepted.has(rewriteKey(rw))
+                    ? 'border-brand-400/40 bg-brand-500/10'
+                    : 'border-line bg-surface'
+                "
+              >
+                <label class="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    class="mt-1"
+                    :checked="accepted.has(rewriteKey(rw))"
+                    @change="toggle(rw)"
+                  />
+                  <div class="w-full space-y-2 text-sm">
+                    <p class="text-fg-faint line-through decoration-fg-faint">
+                      {{ rw.original }}
+                    </p>
+                    <textarea v-model="rw.suggested" rows="2" class="input" />
+                    <p v-if="rw.reason" class="text-xs text-fg-subtle">
+                      <span class="font-medium text-accent">Why:</span> {{ rw.reason }}
+                    </p>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="grid gap-6 lg:grid-cols-2">
+          <!-- Tailored resume -->
+          <section class="card h-fit">
+            <h2 class="card-title">Tailored resume</h2>
+            <p class="mt-1 mb-4 text-sm text-fg-subtle">
+              {{ acceptedRewrites.length }} rewrite{{ acceptedRewrites.length === 1 ? '' : 's' }}
+              selected. Saving creates a new copy; your original resume is not changed.
+            </p>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                v-if="resumeStored"
+                class="btn-primary btn-sm"
+                :disabled="savingTailored || !acceptedRewrites.length || !!tailoredSaved"
+                @click="saveTailored"
+              >
+                {{ tailoredSaved ? 'Saved ✓' : savingTailored ? 'Saving…' : 'Save tailored copy' }}
+              </button>
+              <button class="btn-secondary btn-sm" @click="showPreview = !showPreview">
+                {{ showPreview ? 'Hide preview' : 'Preview' }}
+              </button>
+              <button
+                v-if="tailored"
+                class="btn-secondary btn-sm"
+                @click="copy(resumeToText(tailored.resume), 'resume')"
+              >
+                {{ copied === 'resume' ? 'Copied ✓' : 'Copy as text' }}
+              </button>
+            </div>
+            <p v-if="tailoredSaved" class="alert-success mt-3">
               Saved as “{{ tailoredSaved.label }}”.
-            </span>
-          </div>
-          <pre
-            v-if="showPreview && tailored"
-            class="mt-3 max-h-96 overflow-auto rounded bg-gray-50 p-3 text-xs whitespace-pre-wrap"
-            >{{ resumeToText(tailored.resume) }}</pre>
-        </section>
+            </p>
+            <pre
+              v-if="showPreview && tailored"
+              class="mt-4 max-h-96 overflow-auto rounded-lg border border-line bg-surface-2 p-4 text-xs leading-relaxed whitespace-pre-wrap text-fg-muted"
+              >{{ resumeToText(tailored.resume) }}</pre>
+          </section>
 
-        <!-- Cover letter -->
-        <section class="rounded border bg-white p-4">
-          <h2 class="mb-3 font-medium">Cover letter</h2>
-          <template v-if="fixes.coverLetter !== undefined">
-            <textarea
-              v-model="fixes.coverLetter"
-              rows="14"
-              class="w-full rounded border p-2 text-sm"
-              @blur="saveLetterEdits"
-            />
-            <div class="mt-2 flex gap-3">
-              <button
-                class="rounded border px-3 py-1.5 text-sm"
-                @click="copy(fixes.coverLetter ?? '', 'letter')"
-              >
-                {{ copied === 'letter' ? 'Copied' : 'Copy' }}
+          <!-- Cover letter -->
+          <section class="card h-fit">
+            <h2 class="card-title mb-4">Cover letter</h2>
+            <template v-if="fixes.coverLetter !== undefined">
+              <textarea
+                v-model="fixes.coverLetter"
+                rows="12"
+                class="input leading-relaxed"
+                @blur="saveLetterEdits"
+              />
+              <div class="mt-3 flex gap-2">
+                <button
+                  class="btn-secondary btn-sm"
+                  @click="copy(fixes.coverLetter ?? '', 'letter')"
+                >
+                  {{ copied === 'letter' ? 'Copied ✓' : 'Copy' }}
+                </button>
+                <button
+                  class="btn-secondary btn-sm"
+                  :disabled="writingLetter"
+                  @click="writeCoverLetter"
+                >
+                  {{ writingLetter ? 'Writing…' : 'Rewrite' }}
+                </button>
+              </div>
+            </template>
+            <template v-else>
+              <p class="mb-4 text-sm text-fg-subtle">
+                A short letter based on your resume and this posting.
+              </p>
+              <button class="btn-secondary" :disabled="writingLetter" @click="writeCoverLetter">
+                {{ writingLetter ? 'Writing…' : 'Write a cover letter' }}
               </button>
-              <button
-                class="rounded border px-3 py-1.5 text-sm disabled:opacity-50"
-                :disabled="writingLetter"
-                @click="writeCoverLetter"
-              >
-                {{ writingLetter ? 'Writing…' : 'Rewrite' }}
-              </button>
-            </div>
-          </template>
-          <button
-            v-else
-            class="rounded border px-3 py-1.5 text-sm disabled:opacity-50"
-            :disabled="writingLetter"
-            @click="writeCoverLetter"
-          >
-            {{ writingLetter ? 'Writing…' : 'Write a cover letter' }}
-          </button>
-        </section>
+            </template>
+          </section>
+        </div>
 
         <!-- Hand-off to feature 4 -->
-        <section class="rounded border border-gray-900 bg-white p-4">
-          <h2 class="mb-1 font-medium">Next: prepare the application</h2>
-          <p class="mb-3 text-sm text-gray-600">
-            Sends <span class="font-medium">{{ resumeToSend?.label }}</span
-            ><template v-if="fixes.coverLetter"> and the cover letter</template> to the review
-            screen. Nothing is submitted until you review it there.
-          </p>
-          <p
-            v-if="resumeStored && acceptedRewrites.length && !tailoredSaved"
-            class="mb-3 text-xs text-amber-800"
-          >
-            Save the tailored copy first if you want to send it instead of your base resume.
-          </p>
+        <section
+          class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-brand-500/30 bg-gradient-to-br from-brand-700 to-brand-900 p-5 text-white shadow-lg shadow-brand-950/50"
+        >
+          <div class="max-w-xl">
+            <h2 class="font-semibold text-white">Next: prepare the application</h2>
+            <p class="mt-1 text-sm text-brand-100">
+              Sends <span class="font-medium text-white">{{ resumeToSend?.label }}</span
+              ><template v-if="fixes.coverLetter"> and the cover letter</template> to the review
+              screen. Nothing is submitted until you review it there.
+            </p>
+            <p
+              v-if="resumeStored && acceptedRewrites.length && !tailoredSaved"
+              class="mt-2 text-xs text-brand-100"
+            >
+              Save the tailored copy first if you want to send it instead of your base resume.
+            </p>
+          </div>
           <button
-            class="rounded bg-gray-900 px-4 py-2 text-sm text-white disabled:opacity-50"
+            class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-brand-800 shadow-sm transition-colors hover:bg-brand-100 disabled:opacity-60"
             :disabled="preparing || !resumeToSend"
             @click="prepareApplication"
           >

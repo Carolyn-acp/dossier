@@ -103,99 +103,174 @@ onMounted(loadSaved)
 </script>
 
 <template>
-  <h1 class="mb-4 text-2xl font-semibold">Resume</h1>
-
-  <section class="mb-6 rounded bg-white p-4">
-    <label class="mb-2 block text-sm font-medium"
-      >Upload a PDF, .txt or .md file, or paste your resume text</label
-    >
-    <input
-      type="file"
-      accept=".pdf,.txt,.md,application/pdf,text/plain"
-      class="mb-3 block text-sm"
-      @change="onFile"
-    />
-    <textarea
-      v-model="rawText"
-      rows="10"
-      class="w-full rounded border p-2 text-sm"
-      placeholder="Paste resume text here…"
-    />
-    <div class="mt-3 flex items-center gap-3">
-      <button
-        class="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
-        :disabled="loading || !rawText.trim()"
-        @click="submit"
-      >
-        {{ loading ? 'Working…' : 'Parse resume' }}
-      </button>
-      <button
-        class="rounded border px-4 py-2 text-sm disabled:opacity-50"
-        :disabled="loading || !rawText.trim()"
-        @click="saveWithoutParsing"
-      >
-        Save without parsing
-      </button>
-      <p v-if="error" class="text-sm text-red-600">{{ error }}</p>
-    </div>
-  </section>
-
-  <section v-if="saved.length" class="mb-6">
-    <h2 class="mb-2 text-sm font-medium text-gray-500">Saved resumes</h2>
-    <ul class="space-y-1 text-sm">
-      <li v-for="r in saved" :key="r.id">
-        <button class="underline" @click="openSaved(r.id)">
-          {{ r.label }} · {{ new Date(r.created_at).toLocaleString() }}
-        </button>
-      </li>
-    </ul>
-  </section>
-
-  <section v-if="resume" class="space-y-4 rounded bg-white p-4 text-sm">
-    <div>
-      <p class="text-lg font-semibold">{{ resume.contact.name || '(no name found)' }}</p>
-      <p class="text-gray-500">
-        {{
-          [resume.contact.email, resume.contact.phone, resume.contact.location]
-            .filter(Boolean)
-            .join(' · ')
-        }}
-      </p>
-    </div>
-    <p v-if="resume.summary">{{ resume.summary }}</p>
-
-    <div>
-      <h3 class="font-medium">Skills</h3>
-      <p>Technical: {{ resume.skills.technical.join(', ') || '—' }}</p>
-      <p>Tools: {{ resume.skills.tools.join(', ') || '—' }}</p>
-      <p>Soft: {{ resume.skills.soft.join(', ') || '—' }}</p>
-    </div>
-
-    <div v-if="resume.education.length">
-      <h3 class="font-medium">Education</h3>
-      <p v-for="(e, i) in resume.education" :key="i">{{ e.degree }}, {{ e.school }}</p>
-    </div>
-
-    <div v-if="resume.experience.length">
-      <h3 class="font-medium">Experience</h3>
-      <div v-for="(x, i) in resume.experience" :key="i" class="mb-2">
-        <p>{{ x.title }} @ {{ x.company }}</p>
-        <ul class="list-disc pl-5">
-          <li v-for="(b, j) in x.bullets" :key="j">{{ b }}</li>
-        </ul>
-      </div>
-    </div>
-
-    <div v-if="resume.projects.length">
-      <h3 class="font-medium">Projects</h3>
-      <div v-for="(p, i) in resume.projects" :key="i" class="mb-2">
-        <p>
-          {{ p.name }} <span class="text-gray-500">({{ p.techStack.join(', ') }})</span>
+  <div class="space-y-6">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Resume</h1>
+        <p class="page-subtitle">
+          Upload your resume once. Dossier turns it into structured data for matching and fixes.
         </p>
-        <ul class="list-disc pl-5">
-          <li v-for="(b, j) in p.bullets" :key="j">{{ b }}</li>
-        </ul>
       </div>
     </div>
-  </section>
+
+    <div class="grid gap-6 lg:grid-cols-3">
+      <!-- Add a resume -->
+      <section class="card space-y-4 lg:col-span-2">
+        <h2 class="card-title">Add a resume</h2>
+
+        <label
+          class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-brand-400/25 bg-brand-500/10 px-4 py-6 text-center transition-colors hover:border-brand-400/60 hover:bg-brand-500/10"
+        >
+          <svg
+            class="size-6 text-accent"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"
+            />
+          </svg>
+          <span class="text-sm font-medium text-accent">Choose a file</span>
+          <span class="text-xs text-fg-subtle">PDF, .txt or .md</span>
+          <input
+            type="file"
+            accept=".pdf,.txt,.md,application/pdf,text/plain"
+            class="sr-only"
+            @change="onFile"
+          />
+        </label>
+
+        <div>
+          <label class="field-label" for="resume-text">Or paste the text</label>
+          <textarea
+            id="resume-text"
+            v-model="rawText"
+            rows="10"
+            class="input font-mono text-xs leading-relaxed"
+            placeholder="Paste resume text here…"
+          />
+        </div>
+
+        <p v-if="error" class="alert-error">{{ error }}</p>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button class="btn-primary" :disabled="loading || !rawText.trim()" @click="submit">
+            {{ loading ? 'Working…' : 'Parse resume' }}
+          </button>
+          <button
+            class="btn-secondary"
+            :disabled="loading || !rawText.trim()"
+            @click="saveWithoutParsing"
+          >
+            Save without parsing
+          </button>
+        </div>
+      </section>
+
+      <!-- Saved resumes -->
+      <section class="card h-fit">
+        <h2 class="card-title mb-3">Saved resumes</h2>
+        <p v-if="!saved.length" class="text-sm text-fg-subtle">None yet.</p>
+        <ul class="-mx-2 space-y-1">
+          <li v-for="r in saved" :key="r.id">
+            <button
+              class="w-full rounded-lg px-2 py-2 text-left transition-colors hover:bg-brand-500/10"
+              :class="resume?.id === r.id ? 'bg-brand-500/10' : ''"
+              @click="openSaved(r.id)"
+            >
+              <span
+                class="block truncate text-sm font-medium"
+                :class="resume?.id === r.id ? 'text-accent' : 'text-fg'"
+                >{{ r.label }}</span
+              >
+              <span class="block text-xs text-fg-subtle">{{
+                new Date(r.created_at).toLocaleString()
+              }}</span>
+            </button>
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- Parsed resume -->
+    <section v-if="resume" class="card space-y-6">
+      <div class="border-b border-line pb-4">
+        <p class="text-xl font-semibold text-fg">
+          {{ resume.contact.name || '(no name found)' }}
+        </p>
+        <p class="mt-1 text-sm text-fg-subtle">
+          {{
+            [resume.contact.email, resume.contact.phone, resume.contact.location]
+              .filter(Boolean)
+              .join(' · ')
+          }}
+        </p>
+        <p v-if="resume.summary" class="mt-3 text-sm">{{ resume.summary }}</p>
+      </div>
+
+      <div>
+        <h3 class="section-label mb-2">Skills</h3>
+        <div class="flex flex-wrap gap-1.5">
+          <span
+            v-for="s in [...resume.skills.technical, ...resume.skills.tools]"
+            :key="s"
+            class="badge bg-brand-500/10 text-accent"
+            >{{ s }}</span
+          >
+          <span v-for="s in resume.skills.soft" :key="s" class="badge bg-surface-2 text-fg-muted">{{
+            s
+          }}</span>
+          <span
+            v-if="
+              !resume.skills.technical.length &&
+              !resume.skills.tools.length &&
+              !resume.skills.soft.length
+            "
+            class="text-sm text-fg-subtle"
+            >None found</span
+          >
+        </div>
+      </div>
+
+      <div v-if="resume.education.length">
+        <h3 class="section-label mb-2">Education</h3>
+        <p v-for="(e, i) in resume.education" :key="i" class="text-sm">
+          <span class="font-medium text-fg">{{ e.degree }}</span
+          >, {{ e.school }}
+        </p>
+      </div>
+
+      <div v-if="resume.experience.length">
+        <h3 class="section-label mb-2">Experience</h3>
+        <div v-for="(x, i) in resume.experience" :key="i" class="mb-4 last:mb-0">
+          <p class="text-sm font-medium text-fg">
+            {{ x.title }} <span class="font-normal text-fg-subtle">· {{ x.company }}</span>
+          </p>
+          <ul class="mt-1 list-disc space-y-0.5 pl-5 text-sm marker:text-accent">
+            <li v-for="(b, j) in x.bullets" :key="j">{{ b }}</li>
+          </ul>
+        </div>
+      </div>
+
+      <div v-if="resume.projects.length">
+        <h3 class="section-label mb-2">Projects</h3>
+        <div v-for="(p, i) in resume.projects" :key="i" class="mb-4 last:mb-0">
+          <p class="text-sm font-medium text-fg">
+            {{ p.name }}
+            <span v-if="p.techStack.length" class="font-normal text-fg-subtle"
+              >· {{ p.techStack.join(', ') }}</span
+            >
+          </p>
+          <ul class="mt-1 list-disc space-y-0.5 pl-5 text-sm marker:text-accent">
+            <li v-for="(b, j) in p.bullets" :key="j">{{ b }}</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
 </template>

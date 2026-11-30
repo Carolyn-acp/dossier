@@ -30,91 +30,111 @@ const top = computed(() => summary.value.rows[0])
 const expanded = ref<string | null>(null)
 
 const importanceClass: Record<string, string> = {
-  high: 'bg-red-100 text-red-800',
-  medium: 'bg-amber-100 text-amber-800',
-  low: 'bg-gray-100 text-gray-700',
+  high: 'bg-rose-500/10 text-rose-fg ring-1 ring-rose-500/30',
+  medium: 'bg-amber-500/10 text-amber-fg ring-1 ring-amber-500/30',
+  low: 'bg-surface-2 text-fg-muted',
 }
 </script>
 
 <template>
   <div class="space-y-6">
-    <h1 class="text-2xl font-semibold">What you're missing across jobs</h1>
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">What you're missing across jobs</h1>
+        <p class="page-subtitle">The gaps that come up most often in the jobs you've analysed.</p>
+      </div>
+    </div>
 
-    <p v-if="loading" class="text-sm text-gray-500">Loading…</p>
+    <p v-if="loading" class="text-sm text-fg-subtle">Loading…</p>
 
     <template v-else>
-      <p v-if="error" class="rounded bg-amber-50 p-3 text-sm text-amber-900">
+      <p v-if="error" class="alert-warn">
         Couldn't load saved results ({{ error }}). Showing this session only.
       </p>
 
-      <div v-if="!summary.totalJobs" class="rounded border bg-white p-4 text-sm">
-        No jobs analysed yet. Open a job and click “Suggest fixes”, then come back here.
-        <RouterLink to="/jobs" class="underline">Go to jobs</RouterLink>
+      <div v-if="!summary.totalJobs" class="card py-10 text-center">
+        <p class="font-medium text-fg">No jobs analysed yet</p>
+        <p class="mt-1 text-sm text-fg-subtle">
+          Open a job, click “Suggest fixes”, then come back here.
+        </p>
+        <RouterLink to="/jobs" class="btn-primary mt-4">Find jobs</RouterLink>
       </div>
 
       <template v-else>
-        <section v-if="top" class="rounded border-l-4 border-gray-900 bg-white p-4">
-          <p>
-            You're missing <span class="font-semibold">{{ top.keyword }}</span> for
-            {{ top.jobCount }} of {{ summary.totalJobs }} job{{
-              summary.totalJobs === 1 ? '' : 's'
-            }}.
-          </p>
-          <p v-if="summary.rows.length > 1" class="mt-1 text-sm text-gray-600">
-            Next most common:
-            {{
-              summary.rows
-                .slice(1, 4)
-                .map((r) => `${r.keyword} (${r.jobCount})`)
-                .join(', ')
-            }}.
-          </p>
+        <section v-if="top" class="grid gap-4 sm:grid-cols-3">
+          <div
+            class="card border-brand-500/30 bg-gradient-to-br from-brand-700 to-brand-900 text-white sm:col-span-2"
+          >
+            <p class="text-sm text-brand-100">Biggest gap</p>
+            <p class="mt-1 text-xl">
+              You're missing <span class="font-semibold">{{ top.keyword }}</span> for
+              {{ top.jobCount }} of {{ summary.totalJobs }} job{{
+                summary.totalJobs === 1 ? '' : 's'
+              }}.
+            </p>
+            <p v-if="summary.rows.length > 1" class="mt-2 text-sm text-brand-100">
+              Next most common:
+              {{
+                summary.rows
+                  .slice(1, 4)
+                  .map((r) => `${r.keyword} (${r.jobCount})`)
+                  .join(', ')
+              }}.
+            </p>
+          </div>
+          <div class="card flex flex-col justify-center">
+            <p class="text-sm text-fg-subtle">Jobs analysed</p>
+            <p class="text-3xl font-semibold text-fg">{{ summary.totalJobs }}</p>
+          </div>
         </section>
 
-        <section class="rounded border bg-white">
+        <section class="card overflow-hidden p-0">
           <table class="w-full text-sm">
-            <thead class="border-b text-left text-xs text-gray-500">
+            <thead class="bg-surface-2 text-left">
               <tr>
-                <th class="p-3 font-normal">Keyword</th>
-                <th class="p-3 font-normal">Importance</th>
-                <th class="w-1/3 p-3 font-normal">Missing for</th>
+                <th class="section-label px-5 py-3">Keyword</th>
+                <th class="section-label px-5 py-3">Importance</th>
+                <th class="section-label w-2/5 px-5 py-3">Missing for</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody class="divide-y divide-line">
               <template v-for="row in summary.rows" :key="row.keyword">
                 <tr
-                  class="cursor-pointer border-b last:border-0 hover:bg-gray-50"
+                  class="cursor-pointer transition-colors hover:bg-brand-500/10"
                   @click="expanded = expanded === row.keyword ? null : row.keyword"
                 >
-                  <td class="p-3 font-medium">{{ row.keyword }}</td>
-                  <td class="p-3">
-                    <span
-                      :class="['rounded px-1.5 py-0.5 text-xs', importanceClass[row.topImportance]]"
-                    >
+                  <td class="px-5 py-3 font-medium text-fg">
+                    <span class="mr-1 inline-block w-3 text-fg-faint">{{
+                      expanded === row.keyword ? '▾' : '▸'
+                    }}</span>
+                    {{ row.keyword }}
+                  </td>
+                  <td class="px-5 py-3">
+                    <span :class="['badge capitalize', importanceClass[row.topImportance]]">
                       {{ row.topImportance }}
                     </span>
                   </td>
-                  <td class="p-3">
-                    <div class="flex items-center gap-2">
-                      <div class="h-2 flex-1 rounded bg-gray-100">
+                  <td class="px-5 py-3">
+                    <div class="flex items-center gap-3">
+                      <div class="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
                         <div
-                          class="h-2 rounded bg-gray-800"
+                          class="h-2 rounded-full bg-brand-500"
                           :style="{ width: `${Math.round(row.share * 100)}%` }"
                         />
                       </div>
-                      <span class="w-14 text-right text-xs text-gray-600">
+                      <span class="w-12 text-right text-xs text-fg-subtle tabular-nums">
                         {{ row.jobCount }}/{{ summary.totalJobs }}
                       </span>
                     </div>
                   </td>
                 </tr>
-                <tr v-if="expanded === row.keyword" class="border-b bg-gray-50">
-                  <td colspan="3" class="px-3 pb-3">
-                    <ul class="space-y-1 pt-1">
+                <tr v-if="expanded === row.keyword" class="bg-surface-2/60">
+                  <td colspan="3" class="px-5 pt-1 pb-3 pl-10">
+                    <ul class="space-y-1">
                       <li v-for="j in row.jobs" :key="j.jobId">
                         <RouterLink
                           :to="`/jobs/${encodeURIComponent(j.jobId)}/fixes`"
-                          class="underline"
+                          class="link text-sm"
                         >
                           {{ j.label }}
                         </RouterLink>

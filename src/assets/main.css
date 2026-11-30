@@ -1,1 +1,197 @@
 @import 'tailwindcss';
+
+/*
+ * Dossier design system: simple, blue, with two themes.
+ * Use these classes instead of one-off utility stacks so every page looks the same:
+ *   layout   .page-header .page-title .page-subtitle .card .card-title .section-label
+ *   actions  .btn-primary .btn-secondary .btn-ghost .btn-danger .btn-sm .link
+ *   forms    .field-label .input
+ *   status   .badge (+ colour utilities) .chip .chip-active
+ *   messages .alert-error .alert-warn .alert-info .alert-success
+ *
+ * Themes: "dark" (default, values in @theme) and "soft" (overrides below), chosen by
+ * <html data-theme="...">; see src/composables/useTheme.ts. Only use the semantic colour
+ * tokens for surfaces and text (canvas, surface, surface-2, line, line-strong, fg, fg-muted,
+ * fg-subtle, fg-faint, accent, accent-strong, <tone>-fg) so both themes keep working.
+ * Translucent tints such as bg-brand-500/10 or bg-rose-500/10 work on both and are fine.
+ */
+
+@theme {
+  /* Brand: a deep royal blue. */
+  --color-brand-50: #eff4ff;
+  --color-brand-100: #dbe6fd;
+  --color-brand-200: #bdd0fb;
+  --color-brand-300: #8eb0f5;
+  --color-brand-400: #5a87e8;
+  --color-brand-500: #2f5fcf;
+  --color-brand-600: #1e45a8;
+  --color-brand-700: #19398c;
+  --color-brand-800: #162f70;
+  --color-brand-900: #13265a;
+  --color-brand-950: #0c193b;
+
+  /* ---- Dark theme (default): blue-black, getting lighter as surfaces come forward ---- */
+  --color-canvas: #060a14; /* page background */
+  --color-surface: #0c1322; /* cards, top bar */
+  --color-surface-2: #131c30; /* inputs, table headers, subtle fills, hovers */
+  --color-line: #1d2841; /* borders, dividers */
+  --color-line-strong: #2b3a5a; /* input and button borders */
+  --color-fg: #e8edf8; /* headings, key text */
+  --color-fg-muted: #b3bdd2; /* body text */
+  --color-fg-subtle: #8090ad; /* secondary text */
+  --color-fg-faint: #58668a; /* hints, placeholders */
+  --color-accent: #8eb0f5; /* links, highlighted text */
+  --color-accent-strong: #bdd0fb;
+  --color-glow: #13265a; /* login background glow */
+  /* text on translucent status tints */
+  --color-rose-fg: #fda4af;
+  --color-red-fg: #fca5a5;
+  --color-amber-fg: #fcd34d;
+  --color-emerald-fg: #6ee7b7;
+  --color-sky-fg: #7dd3fc;
+  --color-indigo-fg: #a5b4fc;
+
+  --font-sans:
+    'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+}
+
+:root {
+  --card-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+/* ---- Soft theme: pale blue-grey, off-white cards, same accent ---- */
+:root[data-theme='soft'] {
+  --color-canvas: #eef2f8;
+  --color-surface: #f9fbfe;
+  --color-surface-2: #e7edf6;
+  --color-line: #d8e0ec;
+  --color-line-strong: #c2cddd;
+  --color-fg: #111c33;
+  --color-fg-muted: #3a4763;
+  --color-fg-subtle: #5f6d89;
+  --color-fg-faint: #8a96ae;
+  --color-accent: #1e45a8;
+  --color-accent-strong: #19398c;
+  --color-glow: #dbe6fd;
+  --color-rose-fg: #be123c;
+  --color-red-fg: #b91c1c;
+  --color-amber-fg: #b45309;
+  --color-emerald-fg: #047857;
+  --color-sky-fg: #0369a1;
+  --color-indigo-fg: #4338ca;
+  --card-shadow: 0 1px 2px 0 rgb(15 30 60 / 0.04), 0 8px 24px -16px rgb(15 30 60 / 0.18);
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    @apply bg-canvas text-fg-muted antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply text-fg;
+  }
+  ::selection {
+    @apply bg-brand-500/40 text-fg;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    @apply cursor-pointer;
+  }
+}
+
+@layer components {
+  /* ---------- layout ---------- */
+  .page-header {
+    @apply mb-6 flex flex-wrap items-end justify-between gap-3;
+  }
+  .page-title {
+    @apply text-2xl font-semibold tracking-tight text-fg;
+  }
+  .page-subtitle {
+    @apply mt-1 text-sm text-fg-subtle;
+  }
+  .card {
+    @apply rounded-xl border border-line bg-surface p-5 shadow-(--card-shadow);
+  }
+  .card-title {
+    @apply text-base font-semibold text-fg;
+  }
+  .section-label {
+    @apply text-xs font-semibold tracking-wide text-fg-subtle uppercase;
+  }
+
+  /* ---------- buttons ---------- */
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-brand-600 text-white shadow-sm shadow-brand-900/25 hover:bg-brand-500 disabled:hover:bg-brand-600;
+  }
+  .btn-secondary {
+    @apply border border-line-strong bg-transparent text-fg-muted hover:border-brand-400/40 hover:bg-brand-500/10 hover:text-accent;
+  }
+  .btn-ghost {
+    @apply text-fg-muted hover:bg-surface-2 hover:text-fg;
+  }
+  .btn-danger {
+    @apply text-red-fg hover:bg-red-500/10;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs;
+  }
+  .link {
+    @apply font-medium text-accent hover:text-accent-strong hover:underline;
+  }
+
+  /* ---------- forms ---------- */
+  .field-label {
+    @apply mb-1.5 block text-sm font-medium text-fg-muted;
+  }
+  .input {
+    @apply block w-full rounded-lg border border-line-strong bg-canvas/50 px-3 py-2 text-sm text-fg placeholder:text-fg-faint focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 focus:outline-none disabled:bg-surface-2 disabled:text-fg-subtle;
+  }
+  input[type='checkbox'] {
+    @apply size-4 rounded border-line-strong accent-brand-600;
+  }
+
+  /* ---------- status ---------- */
+  .badge {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-sm text-fg-muted transition-colors hover:border-brand-400/40 hover:text-accent;
+  }
+  .chip-active {
+    @apply border-brand-600 bg-brand-600 text-white hover:border-brand-600 hover:text-white;
+  }
+
+  /* ---------- messages ---------- */
+  .alert-error,
+  .alert-warn,
+  .alert-info,
+  .alert-success {
+    @apply rounded-lg border px-4 py-3 text-sm;
+  }
+  .alert-error {
+    @apply border-red-500/30 bg-red-500/10 text-red-fg;
+  }
+  .alert-warn {
+    @apply border-amber-500/30 bg-amber-500/10 text-amber-fg;
+  }
+  .alert-info {
+    @apply border-brand-400/25 bg-brand-500/10 text-accent-strong;
+  }
+  .alert-success {
+    @apply border-emerald-500/30 bg-emerald-500/10 text-emerald-fg;
+  }
+}

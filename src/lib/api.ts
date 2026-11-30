@@ -1,16 +1,24 @@
 // Typed wrappers around our Supabase Edge Functions.
 // supabase.functions.invoke automatically attaches the signed-in user's JWT.
-import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type { FixSuggestion, Job, ParsedResume, SearchQuery } from '@/types/schemas'
 
 async function invoke<TResponse>(name: string, body: Record<string, unknown>): Promise<TResponse> {
   const { data, error } = await supabase.functions.invoke<TResponse>(name, { body })
   if (error) {
-    // Surface the function's own { error } message instead of "non-2xx status code".
-    if (error instanceof FunctionsHttpError) {
-      const payload = await (error.context as Response).json().catch(() => null)
-      if (payload && typeof payload.error === 'string') throw new Error(payload.error)
+    // Replace "Edge Function returned a non-2xx status code" with the real reason. Our functions
+    // send { error }; Supabase's gateway sends { message } or { msg } (e.g. timeouts, limits).
+    const res = (error as { context?: unknown }).context
+    if (res instanceof Response) {
+      const text = await res.text().catch(() => '')
+      let reason = text.slice(0, 300)
+      try {
+        const p = JSON.parse(text)
+        reason = p.error ?? p.message ?? p.msg ?? reason
+      } catch {
+        // not JSON: keep the raw text
+      }
+      throw new Error(`${reason || 'No details returned'} (${name}, HTTP ${res.status})`)
     }
     throw error
   }

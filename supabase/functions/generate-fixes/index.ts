@@ -78,12 +78,15 @@ async function loadJob(
   return { value: job, stored: false }
 }
 
+// Supabase ends requests at 150s; stop the LLM well before that so the user gets a clear error.
+const LLM_TIMEOUT_MS = 110_000
+
 async function llm(
   parts: { system: string; prompt: string; jsonSchemaHint: string },
   maxTokens: number,
 ) {
   try {
-    return await callLLM<unknown>({ ...parts, maxTokens })
+    return await callLLM<unknown>({ ...parts, maxTokens, timeoutMs: LLM_TIMEOUT_MS })
   } catch (err) {
     if (err instanceof LLMError) throw new HttpError(502, err.message)
     throw err
@@ -111,15 +114,31 @@ serve(async ({ user, supabase, body }) => {
     }
   }
 
-  const coverLetter = body.coverLetter === true
-  const raw = await llm(buildFixesPrompt(resume.value, job.value, { coverLetter }), 8000)
+  // The cover letter is a separate LLM call run in parallel, so asking for it doesn't make the
+  // request (much) slower. If only the letter fails, the fixes are still returned without it.
+  const [fixesCall, letterCall] = await Promise.allSettled([
+    llm(buildFixesPrompt(resume.value, job.value, { coverLetter: false }), 8000),
+    body.coverLetter === true
+      ? llm(buildCoverLetterPrompt(resume.value, job.value), 4000)
+      : Promise.resolve(null),
+  ])
+  if (fixesCall.status === 'rejected') throw fixesCall.reason
 
   let content
   try {
-    content = sanitiseFixes(raw, resume.value, job.value, { coverLetter })
+    content = sanitiseFixes(fixesCall.value, resume.value, job.value, { coverLetter: false })
   } catch (err) {
     if (err instanceof InvalidOutputError) throw new HttpError(502, err.message)
     throw err
+  }
+  if (letterCall.status === 'rejected') {
+    console.error('cover letter failed:', letterCall.reason)
+  } else if (letterCall.value !== null) {
+    try {
+      content.coverLetter = sanitiseCoverLetter(letterCall.value)
+    } catch (err) {
+      console.error('cover letter output invalid:', err)
+    }
   }
 
   const suggestion: FixSuggestion & { id: string | null } = {
