@@ -1,5 +1,6 @@
 // Accepts a SearchQuery and returns Job[] aggregated from all sources.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
+import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import { HttpError, isRecord, serve } from '../_shared/http.ts'
 import type { Job, SearchQuery } from '../_shared/types.ts'
 import { searchMyCareersFuture } from './adapters/mycareersfuture.ts'
@@ -48,8 +49,47 @@ serve(async ({ body }): Promise<Job[]> => {
       (!query.remote || j.remote === 'unknown' || j.remote === query.remote),
   )
 
-  // TODO: upsert into `jobs` (service-role client, onConflict: 'source,source_id') and return
-  //       rows with their DB uuid as Job.id. Until then Job.id is `${source}:${sourceId}`.
+  const unique = dedupe(filtered)
+  if (unique.length === 0) return []
+
+  // Persist to `jobs` with the service role (clients can only read this table) so each job
+  // gets a stable DB uuid, which applications and fixes reference.
+  const admin = createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  )
+  const { data, error } = await admin
+    .from('jobs')
+    .upsert(unique.map(toRow), { onConflict: 'source,source_id' })
+    .select('id,source,source_id')
+  if (error) throw new HttpError(500, `Could not save jobs: ${error.message}`)
+
+  const ids = new Map(data.map((r) => [`${r.source}:${r.source_id}`, r.id as string]))
   // TODO: rank by match against query.fromResumeId (feature 2).
-  return dedupe(filtered)
+  return unique.map((j) => ({ ...j, id: ids.get(`${j.source}:${j.sourceId}`) ?? j.id }))
 })
+
+function toRow(j: Job) {
+  return {
+    source: j.source,
+    source_id: j.sourceId,
+    title: j.title,
+    company: j.company,
+    location: j.location,
+    remote: j.remote,
+    type: j.type,
+    description: j.description,
+    requirements: j.requirements ?? null,
+    skills: j.skills,
+    categories: j.categories ?? null,
+    duration_months: j.durationMonths ?? null,
+    salary: j.salary ?? null,
+    min_years_experience: j.minYearsExperience ?? null,
+    vacancies: j.vacancies ?? null,
+    company_uen: j.companyUen ?? null,
+    posted_at: j.postedAt ?? null,
+    expires_at: j.expiresAt ?? null,
+    apply_url: j.applyUrl,
+    raw: j.raw ?? null,
+  }
+}
