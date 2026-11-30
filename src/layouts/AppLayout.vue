@@ -13,6 +13,7 @@ async function signOut() {
 const links = [
   { to: '/resume', label: 'Resume' },
   { to: '/jobs', label: 'Jobs' },
+  { to: '/fixes', label: 'Fixes' },
   { to: '/applications', label: 'Applications' },
 ]
 </script>
