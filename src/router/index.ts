@@ -23,6 +23,11 @@ const router = createRouter({
         },
         { path: 'jobs', name: 'jobs', component: () => import('@/features/jobs/JobsPage.vue') },
         {
+          path: 'fixes',
+          name: 'fixes-summary',
+          component: () => import('@/features/fixes/FixesSummaryPage.vue'),
+        },
+        {
           path: 'jobs/:jobId/fixes',
           name: 'fixes',
           component: () => import('@/features/fixes/FixesPage.vue'),
@@ -32,6 +37,12 @@ const router = createRouter({
           path: 'applications',
           name: 'applications',
           component: () => import('@/features/applications/ApplicationsPage.vue'),
+        },
+        {
+          path: 'applications/:id',
+          name: 'application',
+          component: () => import('@/features/applications/ApplicationReviewPage.vue'),
+          props: true,
         },
       ],
     },
