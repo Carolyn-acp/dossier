@@ -224,7 +224,7 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
     <template v-else>
       <!-- Header -->
       <section class="card">
-        <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
             <h1 class="page-title">{{ job.title }}</h1>
             <p class="mt-1 text-sm text-fg-subtle">
@@ -236,8 +236,8 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
               >Fix suggestions →</RouterLink
             >
           </div>
-          <div class="flex flex-col items-end gap-1">
-            <span :class="['badge text-sm', STATUS_CLASS[app.status]]">
+          <div class="flex shrink-0 flex-col items-end gap-1">
+            <span :class="['badge sm:text-sm', STATUS_CLASS[app.status]]">
               {{ STATUS_LABEL[app.status] }}
             </span>
             <span v-if="entry.local" class="text-xs text-fg-faint">On this device only</span>
@@ -255,7 +255,7 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
             class="flex items-center"
             :class="i < steps.length - 1 ? 'flex-1' : ''"
           >
-            <div class="flex items-center gap-2">
+            <div class="flex flex-col items-center gap-1.5 sm:flex-row sm:gap-2">
               <span
                 class="flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
                 :class="
@@ -268,14 +268,14 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
                 >{{ i < stepIndex ? '✓' : i + 1 }}</span
               >
               <span
-                class="hidden text-sm sm:inline"
+                class="text-[11px] sm:text-sm"
                 :class="i <= stepIndex ? 'font-medium text-fg' : 'text-fg-faint'"
                 >{{ STATUS_LABEL[s] }}</span
               >
             </div>
             <span
               v-if="i < steps.length - 1"
-              class="mx-3 h-0.5 flex-1 rounded"
+              class="mx-2 mb-5 h-0.5 flex-1 rounded sm:mx-3 sm:mb-0"
               :class="i < stepIndex ? 'bg-brand-600' : 'bg-line'"
             />
           </li>
@@ -302,11 +302,11 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
         <!-- Resume -->
         <div>
           <label class="field-label" for="send-resume">Resume to send</label>
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="actions">
             <select
               id="send-resume"
               v-model="draft.resumeId"
-              class="input w-auto min-w-56"
+              class="input w-full basis-full sm:w-auto sm:min-w-56 sm:basis-auto"
               :disabled="locked"
             >
               <option v-if="!selectedResume" :value="draft.resumeId">(resume not found)</option>
@@ -331,13 +331,13 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
 
         <!-- Cover letter -->
         <div>
-          <div class="flex items-baseline justify-between">
-            <label class="field-label" for="letter">
+          <div class="mb-1.5 flex items-center justify-between">
+            <label class="field-label mb-0" for="letter">
               Cover letter <span class="font-normal text-fg-faint">(optional)</span>
             </label>
             <button
               v-if="draft.coverLetter"
-              class="link text-xs"
+              class="btn-ghost btn-sm -my-1 -mr-2 text-accent"
               @click="copy(draft.coverLetter, 'letter')"
             >
               {{ copied === 'letter' ? 'Copied ✓' : 'Copy' }}
@@ -364,29 +364,31 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
             :key="i"
             class="mb-3 rounded-lg border border-line bg-surface-2/50 p-3"
           >
-            <div class="flex items-center gap-2">
-              <input
-                v-model="a.question"
-                class="input flex-1 font-medium"
-                placeholder="Question"
-                :disabled="locked"
-              />
+            <input
+              v-model="a.question"
+              class="input font-medium"
+              placeholder="Question"
+              :aria-label="`Question ${i + 1}`"
+              :disabled="locked"
+            />
+            <textarea
+              v-model="a.answer"
+              rows="2"
+              class="input mt-2 field-sizing-content"
+              placeholder="Your answer"
+              :aria-label="`Answer ${i + 1}`"
+              :disabled="locked"
+            />
+            <div class="mt-2 flex justify-end gap-1">
               <button class="btn-ghost btn-sm" @click="copy(a.answer, `answer-${i}`)">
-                {{ copied === `answer-${i}` ? 'Copied ✓' : 'Copy' }}
+                {{ copied === `answer-${i}` ? 'Copied ✓' : 'Copy answer' }}
               </button>
               <button v-if="!locked" class="btn-danger btn-sm" @click="draft.answers.splice(i, 1)">
                 Remove
               </button>
             </div>
-            <textarea
-              v-model="a.answer"
-              rows="2"
-              class="input mt-2"
-              placeholder="Your answer"
-              :disabled="locked"
-            />
           </div>
-          <div v-if="!locked" class="flex flex-wrap gap-2">
+          <div v-if="!locked" class="actions">
             <button
               class="btn-secondary btn-sm"
               @click="draft.answers.push({ question: '', answer: '' })"
@@ -399,7 +401,7 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
           </div>
         </div>
 
-        <div v-if="!locked" class="flex flex-wrap items-center gap-3 border-t border-line pt-5">
+        <div v-if="!locked" class="actions border-t border-line pt-5 sm:gap-3">
           <button
             class="btn-primary"
             :disabled="busy || (!dirty && app.status !== 'saved')"
@@ -410,7 +412,10 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
           <button v-if="dirty" class="btn-ghost" :disabled="busy" @click="resetDraft">
             Discard changes
           </button>
-          <span v-if="dirty && app.status === 'reviewed'" class="text-sm text-amber-fg">
+          <span
+            v-if="dirty && app.status === 'reviewed'"
+            class="basis-full text-sm text-amber-fg sm:basis-auto"
+          >
             Saving changes means you'll need to review again.
           </span>
         </div>
@@ -445,11 +450,13 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
               answers are accurate and ready to send.
             </span>
           </label>
-          <div class="flex flex-wrap items-center gap-3">
+          <div class="actions sm:gap-3">
             <button class="btn-primary" :disabled="busy || !ticked || dirty" @click="confirm">
               Confirm review
             </button>
-            <p v-if="dirty" class="text-xs text-fg-subtle">Save or discard your changes first.</p>
+            <p v-if="dirty" class="basis-full text-xs text-fg-subtle sm:basis-auto">
+              Save or discard your changes first.
+            </p>
           </div>
         </template>
 
@@ -472,7 +479,7 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
             Dossier doesn't submit for you. Open the employer's application page, use the copy
             buttons above to fill in the form, then come back and confirm you submitted it.
           </p>
-          <div class="flex flex-wrap items-center gap-3">
+          <div class="actions sm:gap-3">
             <button class="btn-primary" :disabled="!job.applyUrl" @click="openApplicationPage">
               Open application page ↗
             </button>
@@ -490,13 +497,13 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
 
         <template v-else-if="locked">
           <p class="alert-success">✓ Submitted {{ fmt(app.submittedAt) }}</p>
-          <div class="flex flex-wrap items-center gap-4 text-sm">
+          <div class="flex flex-col gap-3 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
             <label class="flex items-center gap-2 text-fg-muted" for="outcome">
               Outcome
               <select
                 id="outcome"
                 :value="app.status"
-                class="input w-auto py-1.5"
+                class="input w-auto flex-1 sm:flex-none sm:py-1.5"
                 :disabled="busy"
                 @change="
                   changeOutcome(
@@ -520,7 +527,7 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
             >
             <button
               v-if="app.status === 'submitted'"
-              class="btn-ghost btn-sm"
+              class="btn-ghost btn-sm -ml-3 self-start sm:ml-0 sm:self-auto"
               :disabled="busy"
               @click="undo"
             >

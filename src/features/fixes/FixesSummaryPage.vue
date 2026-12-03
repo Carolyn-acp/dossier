@@ -66,7 +66,7 @@ const importanceClass: Record<string, string> = {
             class="card border-brand-500/30 bg-gradient-to-br from-brand-700 to-brand-900 text-white sm:col-span-2"
           >
             <p class="text-sm text-brand-100">Biggest gap</p>
-            <p class="mt-1 text-xl">
+            <p class="mt-1 text-lg leading-snug sm:text-xl">
               You're missing <span class="font-semibold">{{ top.keyword }}</span> for
               {{ top.jobCount }} of {{ summary.totalJobs }} job{{
                 summary.totalJobs === 1 ? '' : 's'
@@ -82,30 +82,35 @@ const importanceClass: Record<string, string> = {
               }}.
             </p>
           </div>
-          <div class="card flex flex-col justify-center">
+          <div
+            class="card flex items-center justify-between sm:flex-col sm:items-start sm:justify-center"
+          >
             <p class="text-sm text-fg-subtle">Jobs analysed</p>
-            <p class="text-3xl font-semibold text-fg">{{ summary.totalJobs }}</p>
+            <p class="text-2xl font-semibold text-fg tabular-nums sm:text-3xl">
+              {{ summary.totalJobs }}
+            </p>
           </div>
         </section>
 
         <section class="card">
-          <h2 class="card-title">Jobs analysed</h2>
-          <ul class="mt-2 divide-y divide-line">
-            <li
-              v-for="e in entries"
-              :key="e.jobId"
-              class="flex flex-wrap items-center justify-between gap-2 py-3"
-            >
-              <div class="min-w-0">
-                <p class="text-sm font-medium text-fg">{{ e.jobTitle }}</p>
-                <p class="text-xs text-fg-subtle">
-                  {{ e.company }} · {{ e.missing.size }} missing keyword{{
-                    e.missing.size === 1 ? '' : 's'
-                  }}
-                </p>
-              </div>
-              <RouterLink :to="`/jobs/${encodeURIComponent(e.jobId)}/fixes`" class="link text-sm">
-                View fixes →
+          <h2 class="card-title">Your jobs</h2>
+          <ul class="mt-2 -mb-2 divide-y divide-line">
+            <li v-for="e in entries" :key="e.jobId">
+              <RouterLink
+                :to="`/jobs/${encodeURIComponent(e.jobId)}/fixes`"
+                class="group -mx-2 flex items-center gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-surface-2/60"
+              >
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-medium text-fg">{{ e.jobTitle }}</p>
+                  <p class="text-xs text-fg-subtle">
+                    {{ e.company }} · {{ e.missing.size }} missing keyword{{
+                      e.missing.size === 1 ? '' : 's'
+                    }}
+                  </p>
+                </div>
+                <span class="shrink-0 text-sm font-medium text-accent">
+                  <span class="hidden sm:inline">View fixes </span>→
+                </span>
               </RouterLink>
             </li>
           </ul>
@@ -116,9 +121,12 @@ const importanceClass: Record<string, string> = {
             <table class="w-full text-sm">
               <thead class="bg-surface-2 text-left">
                 <tr>
-                  <th class="section-label px-3 sm:px-5 py-3">Keyword</th>
-                  <th class="section-label px-3 sm:px-5 py-3">Importance</th>
-                  <th class="section-label w-2/5 px-3 sm:px-5 py-3">Missing for</th>
+                  <th class="section-label px-3 py-3 sm:px-5">Keyword</th>
+                  <th class="section-label px-3 py-3 sm:px-5">Importance</th>
+                  <th class="section-label px-3 py-3 text-right sm:w-2/5 sm:px-5 sm:text-left">
+                    <span class="sm:hidden">Jobs</span
+                    ><span class="hidden sm:inline">Missing for</span>
+                  </th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-line">
@@ -127,19 +135,19 @@ const importanceClass: Record<string, string> = {
                     class="cursor-pointer transition-colors hover:bg-brand-500/10"
                     @click="expanded = expanded === row.keyword ? null : row.keyword"
                   >
-                    <td class="px-3 sm:px-5 py-3 font-medium text-fg">
+                    <td class="px-3 py-3 font-medium whitespace-nowrap text-fg sm:px-5">
                       <span class="mr-1 inline-block w-3 text-fg-faint">{{
                         expanded === row.keyword ? '▾' : '▸'
                       }}</span>
                       {{ row.keyword }}
                     </td>
-                    <td class="px-3 sm:px-5 py-3">
+                    <td class="px-3 py-3 sm:px-5">
                       <span :class="['badge capitalize', importanceClass[row.topImportance]]">
                         {{ row.topImportance }}
                       </span>
                     </td>
-                    <td class="px-3 sm:px-5 py-3">
-                      <div class="flex items-center gap-3">
+                    <td class="px-3 py-3 sm:px-5">
+                      <div class="flex items-center justify-end gap-3 sm:justify-start">
                         <div
                           class="hidden h-2 flex-1 overflow-hidden rounded-full bg-surface-2 sm:block"
                         >
@@ -148,14 +156,14 @@ const importanceClass: Record<string, string> = {
                             :style="{ width: `${Math.round(row.share * 100)}%` }"
                           />
                         </div>
-                        <span class="w-12 text-right text-xs text-fg-subtle tabular-nums">
+                        <span class="text-right text-xs text-fg-subtle tabular-nums sm:w-12">
                           {{ row.jobCount }}/{{ summary.totalJobs }}
                         </span>
                       </div>
                     </td>
                   </tr>
                   <tr v-if="expanded === row.keyword" class="bg-surface-2/60">
-                    <td colspan="3" class="px-3 sm:px-5 pt-1 pb-3 pl-10">
+                    <td colspan="3" class="pt-1 pr-3 pb-3 pl-8 sm:pr-5 sm:pl-10">
                       <ul class="space-y-1">
                         <li v-for="j in row.jobs" :key="j.jobId">
                           <RouterLink

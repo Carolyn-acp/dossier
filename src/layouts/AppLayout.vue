@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppLogo from '@/components/AppLogo.vue'
@@ -23,6 +23,11 @@ watch(
   () => route.fullPath,
   () => (menuOpen.value = false),
 )
+const closeOnEscape = (e: KeyboardEvent) => {
+  if (e.key === 'Escape') menuOpen.value = false
+}
+onMounted(() => window.addEventListener('keydown', closeOnEscape))
+onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape))
 
 async function signOut() {
   await auth.signOut()
@@ -39,7 +44,10 @@ const links = [
 
 <template>
   <div class="min-h-screen">
-    <header class="sticky top-0 z-10 border-b border-line bg-surface/80 backdrop-blur">
+    <header
+      class="sticky top-0 z-20 border-b border-line"
+      :class="menuOpen ? 'bg-surface' : 'bg-surface/80 backdrop-blur'"
+    >
       <nav class="mx-auto flex max-w-5xl items-center gap-1 px-4 py-3 sm:px-6">
         <RouterLink to="/resume" class="mr-4 flex items-center gap-2.5">
           <AppLogo :size="30" />
@@ -129,8 +137,16 @@ const links = [
         </div>
       </div>
     </header>
+    <!-- Dims the page behind the open phone menu; tapping it closes the menu. -->
+    <div
+      v-if="menuOpen"
+      class="fixed inset-0 z-10 bg-canvas/70 backdrop-blur-[2px] md:hidden"
+      aria-hidden="true"
+      @click="menuOpen = false"
+    />
     <main class="mx-auto max-w-5xl px-4 py-6 break-words sm:px-6 sm:py-8">
-      <RouterView />
+      <!-- Keyed by path so a page rebuilds when only its id changes (e.g. one application to another). -->
+      <RouterView :key="route.path" />
     </main>
   </div>
 </template>

@@ -154,15 +154,15 @@ onMounted(loadSaved)
           <textarea
             id="resume-text"
             v-model="rawText"
-            rows="10"
-            class="input font-mono text-xs leading-relaxed"
+            rows="8"
+            class="input font-mono leading-relaxed sm:text-xs"
             placeholder="Paste resume text here…"
           />
         </div>
 
         <p v-if="error" class="alert-error">{{ error }}</p>
 
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="actions sm:gap-3">
           <button class="btn-primary" :disabled="loading || !rawText.trim()" @click="submit">
             {{ loading ? 'Working…' : 'Parse resume' }}
           </button>
@@ -208,12 +208,15 @@ onMounted(loadSaved)
         <p class="text-xl font-semibold text-fg">
           {{ resume.contact.name || '(no name found)' }}
         </p>
-        <p class="mt-1 text-sm text-fg-subtle">
-          {{
-            [resume.contact.email, resume.contact.phone, resume.contact.location]
-              .filter(Boolean)
-              .join(' · ')
-          }}
+        <p class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-fg-subtle">
+          <span
+            v-for="c in [resume.contact.email, resume.contact.phone, resume.contact.location].filter(
+              Boolean,
+            )"
+            :key="c"
+            class="min-w-0 break-all"
+            >{{ c }}</span
+          >
         </p>
         <p v-if="resume.summary" class="mt-3 text-sm">{{ resume.summary }}</p>
       </div>

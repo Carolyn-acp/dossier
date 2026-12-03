@@ -328,7 +328,9 @@ const taggedKeywords = computed(
           Suggestions work, but they won't be saved.
         </p>
 
-        <div class="mt-5 flex flex-wrap items-center gap-4 border-t border-line pt-4">
+        <div
+          class="mt-5 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4"
+        >
           <button class="btn-primary" :disabled="generating || !resume" @click="generate">
             <span
               v-if="generating"
@@ -336,7 +338,7 @@ const taggedKeywords = computed(
             />
             {{ generating ? 'Analysing…' : fixes ? 'Regenerate suggestions' : 'Suggest fixes' }}
           </button>
-          <label class="flex items-center gap-2 text-sm text-fg-muted">
+          <label class="flex items-center gap-2 py-1 text-sm text-fg-muted">
             <input v-model="includeCoverLetter" type="checkbox" :disabled="generating" />
             Also write a cover letter
           </label>
@@ -350,7 +352,7 @@ const taggedKeywords = computed(
 
       <template v-if="fixes">
         <!-- Overall -->
-        <section v-if="fixes.overallNote" class="alert-info flex gap-3">
+        <section v-if="fixes.overallNote" class="alert-info flex gap-3 rounded-xl">
           <span class="text-lg leading-none">💡</span>
           <div>
             <p class="text-sm text-fg">{{ fixes.overallNote }}</p>
@@ -375,7 +377,7 @@ const taggedKeywords = computed(
             </p>
             <ul class="space-y-4">
               <li v-for="k in detailedKeywords" :key="k.keyword">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <span class="text-sm font-medium text-fg">{{ k.keyword }}</span>
                   <span :class="['badge capitalize', importanceClass[k.importance]]">
                     {{ k.importance }}
@@ -420,30 +422,34 @@ const taggedKeywords = computed(
               <div
                 v-for="rw in group.items"
                 :key="rewriteKey(rw)"
-                class="mb-3 rounded-lg border p-3 transition-colors"
+                class="mb-3 rounded-lg border p-3 transition-colors last:mb-0"
                 :class="
                   accepted.has(rewriteKey(rw))
                     ? 'border-brand-400/40 bg-brand-500/10'
                     : 'border-line bg-surface'
                 "
               >
-                <label class="flex items-start gap-3">
+                <!-- Checkbox sits beside the original only, so the text box gets the full width. -->
+                <label class="flex cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
-                    class="mt-1"
+                    class="mt-0.5 shrink-0"
                     :checked="accepted.has(rewriteKey(rw))"
                     @change="toggle(rw)"
                   />
-                  <div class="w-full space-y-2 text-sm">
-                    <p class="text-fg-faint line-through decoration-fg-faint">
-                      {{ rw.original }}
-                    </p>
-                    <textarea v-model="rw.suggested" rows="3" class="input field-sizing-content" />
-                    <p v-if="rw.reason" class="text-xs text-fg-subtle">
-                      <span class="font-medium text-accent">Why:</span> {{ rw.reason }}
-                    </p>
-                  </div>
+                  <span class="text-sm text-fg-subtle line-through decoration-fg-faint/70">
+                    {{ rw.original }}
+                  </span>
                 </label>
+                <textarea
+                  v-model="rw.suggested"
+                  rows="3"
+                  class="input mt-2.5 field-sizing-content leading-relaxed"
+                  :aria-label="`Suggested rewrite for: ${rw.original}`"
+                />
+                <p v-if="rw.reason" class="mt-2 text-xs text-fg-subtle">
+                  <span class="font-medium text-accent">Why:</span> {{ rw.reason }}
+                </p>
               </div>
             </div>
           </section>
@@ -457,7 +463,7 @@ const taggedKeywords = computed(
               {{ acceptedRewrites.length }} rewrite{{ acceptedRewrites.length === 1 ? '' : 's' }}
               selected. Saving creates a new copy; your original resume is not changed.
             </p>
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="actions">
               <button
                 v-if="resumeStored"
                 class="btn-primary btn-sm"
@@ -496,7 +502,7 @@ const taggedKeywords = computed(
                 class="input leading-relaxed"
                 @blur="saveLetterEdits"
               />
-              <div class="mt-3 flex gap-2">
+              <div class="actions mt-3">
                 <button
                   class="btn-secondary btn-sm"
                   @click="copy(fixes.coverLetter ?? '', 'letter')"
@@ -516,7 +522,11 @@ const taggedKeywords = computed(
               <p class="mb-4 text-sm text-fg-subtle">
                 A short letter based on your resume and this posting.
               </p>
-              <button class="btn-secondary" :disabled="writingLetter" @click="writeCoverLetter">
+              <button
+                class="btn-secondary w-full sm:w-auto"
+                :disabled="writingLetter"
+                @click="writeCoverLetter"
+              >
                 {{ writingLetter ? 'Writing…' : 'Write a cover letter' }}
               </button>
             </template>
@@ -525,7 +535,7 @@ const taggedKeywords = computed(
 
         <!-- Hand-off to feature 4 -->
         <section
-          class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-brand-500/30 bg-gradient-to-br from-brand-700 to-brand-900 p-5 text-white shadow-lg shadow-brand-950/50"
+          class="flex flex-col gap-4 rounded-xl border border-brand-500/30 bg-gradient-to-br from-brand-700 to-brand-900 p-4 text-white shadow-lg shadow-brand-950/50 sm:flex-row sm:items-center sm:justify-between sm:p-5"
         >
           <div class="max-w-xl">
             <h2 class="font-semibold text-white">Next: prepare the application</h2>
@@ -542,7 +552,7 @@ const taggedKeywords = computed(
             </p>
           </div>
           <button
-            class="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-brand-800 shadow-sm transition-colors hover:bg-brand-100 disabled:opacity-60"
+            class="inline-flex shrink-0 items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-brand-800 shadow-sm transition-colors hover:bg-brand-100 disabled:opacity-60 sm:py-2"
             :disabled="preparing || !resumeToSend"
             @click="prepareApplication"
           >
