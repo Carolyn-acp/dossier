@@ -264,6 +264,14 @@ async function copy(text: string, what: string) {
   copied.value = what
   setTimeout(() => (copied.value = copied.value === what ? '' : copied.value), 1500)
 }
+// Keywords that only carry the stock "tagged on this posting" note are shown as compact chips.
+const isTagOnly = (tip: string) => tip.startsWith('Tagged as a skill')
+const detailedKeywords = computed(
+  () => fixes.value?.missingKeywords.filter((k) => !isTagOnly(k.tip)) ?? [],
+)
+const taggedKeywords = computed(
+  () => fixes.value?.missingKeywords.filter((k) => isTagOnly(k.tip)) ?? [],
+)
 </script>
 
 <template>
@@ -366,7 +374,7 @@ async function copy(text: string, what: string) {
               Nothing important is missing.
             </p>
             <ul class="space-y-4">
-              <li v-for="k in fixes.missingKeywords" :key="k.keyword">
+              <li v-for="k in detailedKeywords" :key="k.keyword">
                 <div class="flex items-center gap-2">
                   <span class="text-sm font-medium text-fg">{{ k.keyword }}</span>
                   <span :class="['badge capitalize', importanceClass[k.importance]]">
@@ -376,6 +384,20 @@ async function copy(text: string, what: string) {
                 <p v-if="k.tip" class="mt-0.5 text-sm text-fg-subtle">{{ k.tip }}</p>
               </li>
             </ul>
+            <div v-if="taggedKeywords.length" class="mt-5 border-t border-line pt-4">
+              <h3 class="section-label">Also tagged on this posting</h3>
+              <p class="mt-1 text-xs text-fg-subtle">
+                Add these only if you have really used them.
+              </p>
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                <span
+                  v-for="k in taggedKeywords"
+                  :key="k.keyword"
+                  class="badge bg-surface-2 text-fg-muted"
+                  >{{ k.keyword }}</span
+                >
+              </div>
+            </div>
           </section>
 
           <!-- Bullet rewrites -->
@@ -416,7 +438,7 @@ async function copy(text: string, what: string) {
                     <p class="text-fg-faint line-through decoration-fg-faint">
                       {{ rw.original }}
                     </p>
-                    <textarea v-model="rw.suggested" rows="2" class="input" />
+                    <textarea v-model="rw.suggested" rows="3" class="input field-sizing-content" />
                     <p v-if="rw.reason" class="text-xs text-fg-subtle">
                       <span class="font-medium text-accent">Why:</span> {{ rw.reason }}
                     </p>

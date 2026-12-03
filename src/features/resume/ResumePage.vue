@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { parseResume } from '@/lib/api'
 import { extractPdfText } from '@/lib/pdf'
@@ -10,6 +10,7 @@ const loading = ref(false)
 const error = ref('')
 const resume = ref<ParsedResume | null>(null)
 const saved = ref<{ id: string; label: string; created_at: string }[]>([])
+const detail = ref<HTMLElement | null>(null)
 
 async function loadSaved() {
   const { data } = await supabase
@@ -41,6 +42,9 @@ async function openSaved(id: string) {
     projects: data.projects,
     certifications: data.certifications,
   }
+  // The details sit below the form, so bring them into view.
+  await nextTick()
+  detail.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 async function onFile(e: Event) {
@@ -188,9 +192,10 @@ onMounted(loadSaved)
                 :class="resume?.id === r.id ? 'text-accent' : 'text-fg'"
                 >{{ r.label }}</span
               >
-              <span class="block text-xs text-fg-subtle">{{
-                new Date(r.created_at).toLocaleString()
-              }}</span>
+              <span class="flex items-center justify-between gap-2 text-xs">
+                <span class="text-fg-subtle">{{ new Date(r.created_at).toLocaleString() }}</span>
+                <span class="font-medium text-accent">View →</span>
+              </span>
             </button>
           </li>
         </ul>
@@ -198,7 +203,7 @@ onMounted(loadSaved)
     </div>
 
     <!-- Parsed resume -->
-    <section v-if="resume" class="card space-y-6">
+    <section v-if="resume" ref="detail" class="card scroll-mt-20 space-y-6">
       <div class="border-b border-line pb-4">
         <p class="text-xl font-semibold text-fg">
           {{ resume.contact.name || '(no name found)' }}
@@ -211,6 +216,12 @@ onMounted(loadSaved)
           }}
         </p>
         <p v-if="resume.summary" class="mt-3 text-sm">{{ resume.summary }}</p>
+      </div>
+
+      <!-- Unparsed resumes only have their text, so show that -->
+      <div v-if="!resume.experience.length && !resume.education.length && resume.rawText">
+        <h3 class="section-label mb-2">Resume text (not parsed)</h3>
+        <pre class="max-h-96 overflow-auto text-xs whitespace-pre-wrap">{{ resume.rawText }}</pre>
       </div>
 
       <div>
