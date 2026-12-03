@@ -15,6 +15,9 @@ export type GeneratedContent = Pick<
 
 /** Long postings are cut so the prompt stays a sensible size. */
 export const MAX_DESCRIPTION_CHARS = 8000
+/** Hard caps on prompt sections: resumes and jobs can be sent inline by the browser. */
+export const MAX_RESUME_CHARS = 20_000
+export const MAX_JOB_CHARS = 12_000
 export const MAX_KEYWORDS = 10
 export const MAX_REWRITES = 8
 
@@ -152,7 +155,7 @@ export function formatResume(resume: ParsedResume): string {
 
   if (resume.certifications.length)
     lines.push('', `CERTIFICATIONS: ${resume.certifications.join(', ')}`)
-  return lines.join('\n')
+  return lines.join('\n').slice(0, MAX_RESUME_CHARS)
 }
 
 export function formatJob(job: Job): string {
@@ -170,7 +173,7 @@ export function formatJob(job: Job): string {
   if (job.requirements?.length)
     lines.push(`Requirements:\n${job.requirements.map((r) => `- ${r}`).join('\n')}`)
   lines.push('', 'Description:', description || '(no description provided)')
-  return lines.join('\n')
+  return lines.join('\n').slice(0, MAX_JOB_CHARS)
 }
 
 export interface PromptParts {

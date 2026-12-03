@@ -2,10 +2,10 @@
 // imports) so they can be unit tested with plain Node: see __tests__/status.test.ts.
 //
 //   saved ──(save package)──> prepared ──(user ticks "I've reviewed this")──> reviewed
-//     ──(user opens the apply link)──> submitted ──> interview / rejected
+//     ──(user confirms they applied)──> submitted ──> interview / rejected
 //
-// The app never submits anything itself. "submitted" only records that the user opened the
-// employer's page after reviewing, and requires reviewedAt (the DB trigger enforces this too).
+// The app never submits anything itself. "submitted" only records that the user, after reviewing,
+// opened the employer's page and confirmed they applied. It requires reviewedAt (the DB trigger enforces this too).
 // Editing the package after review sends it back to "prepared", so the review always covers
 // exactly what is sent.
 import type { Application, ApplicationStatus, Job, ParsedResume } from '@/types/schemas'

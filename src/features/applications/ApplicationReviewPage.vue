@@ -143,14 +143,20 @@ const confirm = () =>
     await store.update(props.id, confirmReview(app.value!, ticked.value, now()))
   })
 
-function openAndSubmit() {
+// Opening the employer's page is not the same as applying, so the status only changes when the
+// user then says they submitted it.
+const openedFor = ref('')
+function openApplicationPage() {
   if (!job.value?.applyUrl) return
   // Open synchronously in the click handler so popup blockers allow it.
   window.open(job.value.applyUrl, '_blank', 'noopener,noreferrer')
+  openedFor.value = props.id
+}
+
+const confirmSubmitted = () =>
   run(async () => {
     await store.update(props.id, markSubmitted(app.value!, now()))
   })
-}
 
 const undo = () =>
   run(async () => {
@@ -463,12 +469,22 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
 
         <template v-else-if="app.status === 'reviewed'">
           <p class="text-sm text-fg-muted">
-            Dossier doesn't submit for you. This opens the employer's application page in a new tab
-            and marks this application Submitted. Use the copy buttons above to fill in the form.
+            Dossier doesn't submit for you. Open the employer's application page, use the copy
+            buttons above to fill in the form, then come back and confirm you submitted it.
           </p>
-          <button class="btn-primary" :disabled="busy || !job.applyUrl" @click="openAndSubmit">
-            Open application page &amp; mark submitted ↗
-          </button>
+          <div class="flex flex-wrap items-center gap-3">
+            <button class="btn-primary" :disabled="!job.applyUrl" @click="openApplicationPage">
+              Open application page ↗
+            </button>
+            <button
+              v-if="openedFor === props.id"
+              class="btn-secondary"
+              :disabled="busy"
+              @click="confirmSubmitted"
+            >
+              Yes, I submitted it
+            </button>
+          </div>
           <p v-if="!job.applyUrl" class="alert-error">This job has no application link.</p>
         </template>
 

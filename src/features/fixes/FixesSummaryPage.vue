@@ -88,63 +88,90 @@ const importanceClass: Record<string, string> = {
           </div>
         </section>
 
+        <section class="card">
+          <h2 class="card-title">Jobs analysed</h2>
+          <ul class="mt-2 divide-y divide-line">
+            <li
+              v-for="e in entries"
+              :key="e.jobId"
+              class="flex flex-wrap items-center justify-between gap-2 py-3"
+            >
+              <div class="min-w-0">
+                <p class="text-sm font-medium text-fg">{{ e.jobTitle }}</p>
+                <p class="text-xs text-fg-subtle">
+                  {{ e.company }} · {{ e.missing.size }} missing keyword{{
+                    e.missing.size === 1 ? '' : 's'
+                  }}
+                </p>
+              </div>
+              <RouterLink :to="`/jobs/${encodeURIComponent(e.jobId)}/fixes`" class="link text-sm">
+                View fixes →
+              </RouterLink>
+            </li>
+          </ul>
+        </section>
+
         <section class="card overflow-hidden p-0">
-          <table class="w-full text-sm">
-            <thead class="bg-surface-2 text-left">
-              <tr>
-                <th class="section-label px-5 py-3">Keyword</th>
-                <th class="section-label px-5 py-3">Importance</th>
-                <th class="section-label w-2/5 px-5 py-3">Missing for</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-line">
-              <template v-for="row in summary.rows" :key="row.keyword">
-                <tr
-                  class="cursor-pointer transition-colors hover:bg-brand-500/10"
-                  @click="expanded = expanded === row.keyword ? null : row.keyword"
-                >
-                  <td class="px-5 py-3 font-medium text-fg">
-                    <span class="mr-1 inline-block w-3 text-fg-faint">{{
-                      expanded === row.keyword ? '▾' : '▸'
-                    }}</span>
-                    {{ row.keyword }}
-                  </td>
-                  <td class="px-5 py-3">
-                    <span :class="['badge capitalize', importanceClass[row.topImportance]]">
-                      {{ row.topImportance }}
-                    </span>
-                  </td>
-                  <td class="px-5 py-3">
-                    <div class="flex items-center gap-3">
-                      <div class="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
-                        <div
-                          class="h-2 rounded-full bg-brand-500"
-                          :style="{ width: `${Math.round(row.share * 100)}%` }"
-                        />
-                      </div>
-                      <span class="w-12 text-right text-xs text-fg-subtle tabular-nums">
-                        {{ row.jobCount }}/{{ summary.totalJobs }}
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-surface-2 text-left">
+                <tr>
+                  <th class="section-label px-3 sm:px-5 py-3">Keyword</th>
+                  <th class="section-label px-3 sm:px-5 py-3">Importance</th>
+                  <th class="section-label w-2/5 px-3 sm:px-5 py-3">Missing for</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-line">
+                <template v-for="row in summary.rows" :key="row.keyword">
+                  <tr
+                    class="cursor-pointer transition-colors hover:bg-brand-500/10"
+                    @click="expanded = expanded === row.keyword ? null : row.keyword"
+                  >
+                    <td class="px-3 sm:px-5 py-3 font-medium text-fg">
+                      <span class="mr-1 inline-block w-3 text-fg-faint">{{
+                        expanded === row.keyword ? '▾' : '▸'
+                      }}</span>
+                      {{ row.keyword }}
+                    </td>
+                    <td class="px-3 sm:px-5 py-3">
+                      <span :class="['badge capitalize', importanceClass[row.topImportance]]">
+                        {{ row.topImportance }}
                       </span>
-                    </div>
-                  </td>
-                </tr>
-                <tr v-if="expanded === row.keyword" class="bg-surface-2/60">
-                  <td colspan="3" class="px-5 pt-1 pb-3 pl-10">
-                    <ul class="space-y-1">
-                      <li v-for="j in row.jobs" :key="j.jobId">
-                        <RouterLink
-                          :to="`/jobs/${encodeURIComponent(j.jobId)}/fixes`"
-                          class="link text-sm"
+                    </td>
+                    <td class="px-3 sm:px-5 py-3">
+                      <div class="flex items-center gap-3">
+                        <div
+                          class="hidden h-2 flex-1 overflow-hidden rounded-full bg-surface-2 sm:block"
                         >
-                          {{ j.label }}
-                        </RouterLink>
-                      </li>
-                    </ul>
-                  </td>
-                </tr>
-              </template>
-            </tbody>
-          </table>
+                          <div
+                            class="h-2 rounded-full bg-brand-500"
+                            :style="{ width: `${Math.round(row.share * 100)}%` }"
+                          />
+                        </div>
+                        <span class="w-12 text-right text-xs text-fg-subtle tabular-nums">
+                          {{ row.jobCount }}/{{ summary.totalJobs }}
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr v-if="expanded === row.keyword" class="bg-surface-2/60">
+                    <td colspan="3" class="px-3 sm:px-5 pt-1 pb-3 pl-10">
+                      <ul class="space-y-1">
+                        <li v-for="j in row.jobs" :key="j.jobId">
+                          <RouterLink
+                            :to="`/jobs/${encodeURIComponent(j.jobId)}/fixes`"
+                            class="link text-sm"
+                          >
+                            {{ j.label }}
+                          </RouterLink>
+                        </li>
+                      </ul>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
         </section>
       </template>
     </template>

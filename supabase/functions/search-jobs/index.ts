@@ -42,6 +42,11 @@ serve(async ({ body }): Promise<Job[]> => {
     else console.error('job source failed:', r.reason)
   }
 
+  // Nothing found AND a source failed: say so, rather than claiming there are no jobs.
+  if (!jobs.length && results.some((r) => r.status === 'rejected')) {
+    throw new HttpError(502, 'The job site did not respond properly. Please search again.')
+  }
+
   // Only drop jobs whose type/remote is known and different; "unknown" is kept.
   const filtered = jobs.filter(
     (j) =>

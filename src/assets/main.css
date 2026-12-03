@@ -158,7 +158,7 @@
     @apply mb-1.5 block text-sm font-medium text-fg-muted;
   }
   .input {
-    @apply block w-full rounded-lg border border-line-strong bg-canvas/50 px-3 py-2 text-sm text-fg placeholder:text-fg-faint focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 focus:outline-none disabled:bg-surface-2 disabled:text-fg-subtle;
+    @apply block w-full rounded-lg border border-line-strong bg-canvas/50 px-3 py-2 text-base text-fg sm:text-sm placeholder:text-fg-faint focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 focus:outline-none disabled:bg-surface-2 disabled:text-fg-subtle;
   }
   input[type='checkbox'] {
     @apply size-4 rounded border-line-strong accent-brand-600;

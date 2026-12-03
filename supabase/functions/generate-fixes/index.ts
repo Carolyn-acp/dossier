@@ -104,6 +104,16 @@ serve(async ({ user, supabase, body }) => {
   ])
   const canStore = resume.stored && job.stored
 
+  // The prompt is built from the parsed sections; without them the model has nothing to work from.
+  const r = resume.value
+  const parsed = [r.experience, r.projects, r.education, r.skills.technical, r.skills.tools]
+  if (parsed.every((section) => !section.length)) {
+    throw new HttpError(
+      400,
+      'This resume has not been parsed. Use "Parse resume" on the Resume page, then pick the parsed one.',
+    )
+  }
+
   if (body.coverLetterOnly === true) {
     const raw = await llm(buildCoverLetterPrompt(resume.value, job.value), 4000)
     try {

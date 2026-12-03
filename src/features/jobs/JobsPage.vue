@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useApplicationsStore } from '@/features/applications/store'
-import { resumeFromRow } from '@/features/fixes/data'
+import { jobFromRow, resumeFromRow } from '@/features/fixes/data'
 import { useFixesStore } from '@/features/fixes/store'
 import { searchJobs } from '@/lib/api'
 import type { Job } from '@/types/schemas'
@@ -15,21 +15,54 @@ const error = ref('')
 const jobs = ref<Job[]>([])
 const searched = ref(false)
 
-const resumes = ref<{ id: string; label: string }[]>([])
+const resumes = ref<{ id: string; label: string; base_resume_id: string | null }[]>([])
 const resumeId = ref('')
+/** The job whose "which resume?" picker is open. */
+const picking = ref<string | null>(null)
 const store = useApplicationsStore()
 const saving = ref<string | null>(null)
 
 async function loadContext() {
   const [r] = await Promise.all([
-    supabase.from('resumes').select('id,label').order('created_at', { ascending: false }),
+    supabase
+      .from('resumes')
+      .select('id,label,base_resume_id')
+      .order('created_at', { ascending: false }),
     store.load(),
   ])
   resumes.value = r.data ?? []
-  resumeId.value = resumes.value[0]?.id ?? ''
 }
 
-const isSaved = (jobId: string) => store.entries.some((e) => e.job.id === jobId)
+const savedEntry = (jobId: string) => store.entries.find((e) => e.job.id === jobId)
+
+/** A resume tailored for this company if there is one, else the newest original resume. */
+function suggestedResume(job: Job): string {
+  const company = job.company.toLowerCase()
+  const tailored = company
+    ? resumes.value.find((r) => r.base_resume_id && r.label.toLowerCase().includes(company))
+    : undefined
+  const original = resumes.value.find((r) => !r.base_resume_id && r.label !== 'Unparsed resume')
+  return (tailored ?? original ?? resumes.value[0])?.id ?? ''
+}
+
+/** Only ask which resume when there is actually a choice. */
+function startSave(job: Job) {
+  error.value = ''
+  resumeId.value = suggestedResume(job)
+  if (resumes.value.length === 1) void save(job)
+  else picking.value = job.id
+}
+
+/** Shows jobs already stored from earlier searches, so the page isn't empty while waiting. */
+async function loadRecent() {
+  const { data } = await supabase
+    .from('jobs')
+    .select('*')
+    .order('updated_at', { ascending: false })
+    .limit(20)
+  // Don't overwrite live results if a search finished first.
+  if (!searched.value && data) jobs.value = data.map(jobFromRow)
+}
 
 async function search() {
   const words = keywords.value.split(/[,\s]+/).filter(Boolean)
@@ -62,6 +95,7 @@ async function save(job: Job) {
       .single()
     if (err) throw err
     await store.create({ job, resume: resumeFromRow(data) })
+    picking.value = null
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Could not save'
   } finally {
@@ -91,7 +125,10 @@ const SOURCE_NAMES: Record<string, string> = {
 }
 const sourceName = (source: string) => SOURCE_NAMES[source] ?? source
 
-onMounted(loadContext)
+onMounted(() => {
+  void loadRecent()
+  void loadContext()
+})
 </script>
 
 <template>
@@ -117,20 +154,13 @@ onMounted(loadContext)
       </button>
     </form>
 
-    <p v-if="!resumes.length" class="alert-warn">
-      You need a resume before you can save jobs.
-      <RouterLink to="/resume" class="link">Add one on the Resume page</RouterLink>.
-    </p>
-    <div v-else class="flex flex-wrap items-center gap-2 text-sm">
-      <label for="resume-pick" class="text-fg-muted">Save applications with</label>
-      <select id="resume-pick" v-model="resumeId" class="input w-auto py-1.5">
-        <option v-for="r in resumes" :key="r.id" :value="r.id">{{ r.label }}</option>
-      </select>
-    </div>
-
     <p v-if="error" class="alert-error">{{ error }}</p>
     <p v-if="searched && !jobs.length" class="card text-center text-sm text-fg-subtle">
       No jobs found. Try broader keywords.
+    </p>
+
+    <p v-if="jobs.length && !searched" class="text-sm text-fg-subtle">
+      Recently found jobs. {{ loading ? 'Fetching new results…' : 'Search to get fresh results.' }}
     </p>
 
     <ul class="space-y-3">
@@ -156,18 +186,43 @@ onMounted(loadContext)
         <p class="mt-3 line-clamp-3 text-sm text-fg-muted">{{ j.description }}</p>
         <div class="mt-4 flex flex-wrap items-center gap-2">
           <button class="btn-primary btn-sm" @click="openFixes(j)">Suggest fixes</button>
-          <span v-if="isSaved(j.id)" class="badge bg-emerald-500/10 text-emerald-fg">Saved ✓</span>
+          <span v-if="savedEntry(j.id)" class="badge bg-emerald-500/10 text-emerald-fg">
+            Saved ✓{{ savedEntry(j.id)?.resume ? ` with ${savedEntry(j.id)?.resume?.label}` : '' }}
+          </span>
           <button
-            v-else
+            v-else-if="picking !== j.id"
             class="btn-secondary btn-sm"
-            :disabled="!resumeId || saving === j.id"
-            @click="save(j)"
+            :disabled="saving === j.id"
+            @click="startSave(j)"
           >
             {{ saving === j.id ? 'Saving…' : 'Save to applications' }}
           </button>
           <a :href="j.applyUrl" target="_blank" rel="noopener" class="link ml-auto text-sm"
             >View posting ↗</a
           >
+        </div>
+
+        <div v-if="picking === j.id && !savedEntry(j.id)" class="mt-3 border-t border-line pt-3">
+          <p v-if="!resumes.length" class="alert-warn">
+            You need a resume first.
+            <RouterLink to="/resume" class="link">Add one on the Resume page</RouterLink>.
+          </p>
+          <div v-else>
+            <label class="field-label" :for="`resume-${j.id}`">Which resume will you send?</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <select
+                :id="`resume-${j.id}`"
+                v-model="resumeId"
+                class="input w-auto max-w-full min-w-0 py-1.5"
+              >
+                <option v-for="r in resumes" :key="r.id" :value="r.id">{{ r.label }}</option>
+              </select>
+              <button class="btn-primary btn-sm" :disabled="saving === j.id" @click="save(j)">
+                {{ saving === j.id ? 'Saving…' : 'Save' }}
+              </button>
+              <button class="btn-ghost btn-sm" @click="picking = null">Cancel</button>
+            </div>
+          </div>
         </div>
       </li>
     </ul>
