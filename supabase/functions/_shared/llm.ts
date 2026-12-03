@@ -1,9 +1,9 @@
 // Server-side LLM helper. The API key lives only in Edge Function secrets, never in the frontend.
 //
 // Env vars:
-//   LLM_PROVIDER  "anthropic" (default) or "gemini"
+//   LLM_PROVIDER  "anthropic" (default) or "groq"
 //   LLM_API_KEY   provider API key (required)
-//   LLM_MODEL     model id (defaults: claude-opus-5-5 / gemini-3.5-flash). Must match the provider.
+//   LLM_MODEL     model id (defaults: claude-opus-5-5 / openai/gpt-oss-120b). Must match the provider.
 import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0'
 
 const DEFAULT_MODEL = 'claude-opus-5-5'
@@ -72,11 +72,11 @@ export async function callLLM<T = unknown>(opts: CallLLMOptions): Promise<T> {
       case 'anthropic':
         text = await callAnthropic(apiKey, system, opts.prompt, opts.maxTokens ?? 16000, deadline)
         break
-      case 'gemini':
-        text = await callGemini(apiKey, system, opts.prompt, opts.maxTokens ?? 16000, deadline)
+      case 'groq':
+        text = await callGroq(apiKey, system, opts.prompt, opts.maxTokens ?? 16000, deadline)
         break
       default:
-        throw new LLMError(`Unsupported LLM_PROVIDER "${provider}". Use "anthropic" or "gemini".`)
+        throw new LLMError(`Unsupported LLM_PROVIDER "${provider}". Use "anthropic" or "groq".`)
     }
   } catch (err) {
     if (err instanceof LLMError) throw err
@@ -92,31 +92,48 @@ export async function callLLM<T = unknown>(opts: CallLLMOptions): Promise<T> {
   return parseJson<T>(text)
 }
 
-const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash'
+const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b'
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
+// gpt-oss models think before answering, and that thinking counts towards the token limit.
+// Keep it short and leave room for it so the JSON answer isn't cut off.
+const REASONING_HEADROOM = 4096
+const GROQ_MAX_COMPLETION_TOKENS = 65_536
 
-/** Gemini via its REST API (no SDK). Free-tier keys from https://aistudio.google.com work. */
-async function callGemini(
+/**
+ * Groq via its OpenAI-compatible REST API (no SDK). Free keys from https://console.groq.com/keys
+ * work, within the per-model rate limits shown at https://console.groq.com/settings/limits.
+ */
+async function callGroq(
   apiKey: string,
   system: string,
   prompt: string,
   maxTokens: number,
   deadline: number,
 ) {
-  const model = Deno.env.get('LLM_MODEL') || DEFAULT_GEMINI_MODEL
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
+  const model = Deno.env.get('LLM_MODEL') || DEFAULT_GROQ_MODEL
+  const reasoning = model.startsWith('openai/gpt-oss')
   const init = {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { maxOutputTokens: maxTokens, responseMimeType: 'application/json' },
+      model,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: prompt },
+      ],
+      // JSON mode: the reply is guaranteed to be valid JSON.
+      response_format: { type: 'json_object' },
+      max_completion_tokens: Math.min(
+        maxTokens + (reasoning ? REASONING_HEADROOM : 0),
+        GROQ_MAX_COMPLETION_TOKENS,
+      ),
+      ...(reasoning ? { reasoning_effort: 'low', include_reasoning: false } : {}),
     }),
   }
 
   // Every attempt is cut off at the overall deadline.
   const attempt = () =>
-    fetch(url, { ...init, signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())) })
+    fetch(GROQ_URL, { ...init, signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())) })
 
   // 429 (rate limit) and 503 (overloaded) are usually momentary: retry with backoff, but only
   // while there is still a realistic amount of time left for another attempt.
@@ -128,20 +145,24 @@ async function callGemini(
     res = await attempt()
   }
   if (!res.ok) {
-    throw new LLMError(`Gemini ${res.status}: ${(await res.text()).slice(0, 400)}`)
+    const detail = (await res.text()).slice(0, 400)
+    if (res.status === 413 || res.status === 429) {
+      throw new LLMError(
+        `Groq rate limit reached for ${model} (HTTP ${res.status}). Wait a minute and try again, ` +
+          `or pick a model with higher limits. ${detail}`,
+      )
+    }
+    throw new LLMError(`Groq ${res.status}: ${detail}`)
   }
 
   const data = await res.json()
-  const candidate = data?.candidates?.[0]
-  if (!candidate) {
-    const reason = data?.promptFeedback?.blockReason
-    throw new LLMError(`Gemini returned no answer${reason ? ` (blocked: ${reason})` : ''}`)
-  }
-  if (candidate.finishReason === 'MAX_TOKENS') {
+  const choice = data?.choices?.[0]
+  if (!choice) throw new LLMError('Groq returned no answer')
+  if (choice.finish_reason === 'length') {
     throw new LLMError('LLM output was truncated (max_tokens reached); raise maxTokens')
   }
-  const text = (candidate.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('')
-  if (!text) throw new LLMError(`Gemini returned empty output (${candidate.finishReason ?? '?'})`)
+  const text: string = choice.message?.content ?? ''
+  if (!text) throw new LLMError(`Groq returned empty output (${choice.finish_reason ?? '?'})`)
   return text
 }
 
