@@ -60,7 +60,7 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleDateString() : '')
       </p>
 
       <!-- Status filter -->
-      <div class="flex flex-wrap gap-2">
+      <div class="chip-scroll" role="group" aria-label="Filter by status">
         <button class="chip" :class="filter === 'all' ? 'chip-active' : ''" @click="filter = 'all'">
           All
           <span class="text-xs opacity-70">{{ store.entries.length }}</span>
@@ -95,8 +95,13 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleDateString() : '')
             class="card group flex items-center gap-4 transition-all hover:border-brand-400/40 hover:bg-surface-2/50"
           >
             <div class="min-w-0 flex-1">
-              <div class="truncate font-semibold text-fg">{{ e.job.title }}</div>
-              <div class="truncate text-sm text-fg-subtle">
+              <div class="flex items-start justify-between gap-3">
+                <div class="line-clamp-2 leading-snug font-semibold text-fg">{{ e.job.title }}</div>
+                <span :class="['badge mt-px shrink-0', STATUS_CLASS[e.app.status]]">
+                  {{ STATUS_LABEL[e.app.status] }}
+                </span>
+              </div>
+              <div class="mt-0.5 truncate text-sm text-fg-subtle">
                 {{ e.job.company || 'Unknown company' }} · {{ e.resume?.label ?? 'Resume missing' }}
               </div>
               <div class="mt-2 flex flex-wrap gap-2 text-xs">
@@ -118,11 +123,8 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleDateString() : '')
                 </span>
               </div>
             </div>
-            <span :class="['badge', STATUS_CLASS[e.app.status]]">
-              {{ STATUS_LABEL[e.app.status] }}
-            </span>
             <span
-              class="hidden w-20 text-right text-sm font-medium text-accent group-hover:text-accent sm:inline"
+              class="hidden w-20 shrink-0 text-right text-sm font-medium text-accent sm:inline"
               >{{ nextStep[e.app.status] }} →</span
             >
           </RouterLink>

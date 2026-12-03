@@ -140,7 +140,11 @@ onMounted(() => {
       </div>
     </div>
 
-    <form class="card flex flex-wrap items-end gap-3" @submit.prevent="search">
+    <form
+      class="card grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end"
+      role="search"
+      @submit.prevent="search"
+    >
       <div class="min-w-48 flex-1">
         <label class="field-label" for="kw">Keywords</label>
         <input id="kw" v-model="keywords" class="input" placeholder="e.g. data analyst intern" />
@@ -149,7 +153,7 @@ onMounted(() => {
         <label class="field-label" for="loc">Location</label>
         <input id="loc" v-model="location" class="input" placeholder="Singapore" />
       </div>
-      <button class="btn-primary" :disabled="loading">
+      <button class="btn-primary w-full sm:w-auto" :disabled="loading">
         {{ loading ? 'Searching…' : 'Search' }}
       </button>
     </form>
@@ -169,14 +173,10 @@ onMounted(() => {
         :key="j.id"
         class="card transition-shadow hover:border-brand-400/25 hover:bg-surface-2/50"
       >
-        <div class="flex flex-wrap items-start justify-between gap-2">
-          <div class="min-w-0">
-            <h2 class="font-semibold text-fg">{{ j.title }}</h2>
-            <p class="text-sm text-fg-subtle">{{ j.company || 'Unknown company' }}</p>
-          </div>
-          <span class="badge bg-surface-2 text-fg-muted">{{ sourceName(j.source) }}</span>
-        </div>
-        <div class="mt-2 flex flex-wrap gap-1.5 text-xs">
+        <h2 class="leading-snug font-semibold text-fg">{{ j.title }}</h2>
+        <p class="mt-0.5 text-sm text-fg-subtle">{{ j.company || 'Unknown company' }}</p>
+        <div class="mt-3 flex flex-wrap gap-1.5 text-xs">
+          <span class="badge bg-surface-2 text-fg-subtle">{{ sourceName(j.source) }}</span>
           <span v-if="j.location" class="badge bg-brand-500/10 text-accent">{{ j.location }}</span>
           <span v-if="j.type !== 'unknown'" class="badge bg-brand-500/10 text-accent capitalize">{{
             j.type
@@ -184,20 +184,34 @@ onMounted(() => {
           <span v-if="salary(j)" class="badge bg-brand-500/10 text-accent">{{ salary(j) }}</span>
         </div>
         <p class="mt-3 line-clamp-3 text-sm text-fg-muted">{{ j.description }}</p>
-        <div class="mt-4 flex flex-wrap items-center gap-2">
+        <RouterLink
+          v-if="savedEntry(j.id)"
+          :to="`/applications/${savedEntry(j.id)?.app.id}`"
+          class="mt-3 flex items-center gap-1.5 text-xs text-emerald-fg hover:underline"
+        >
+          <span aria-hidden="true">✓</span>
+          <span class="truncate"
+            >Saved{{
+              savedEntry(j.id)?.resume ? ` with ${savedEntry(j.id)?.resume?.label}` : ''
+            }}</span
+          >
+        </RouterLink>
+        <div class="actions mt-4">
           <button class="btn-primary btn-sm" @click="openFixes(j)">Suggest fixes</button>
-          <span v-if="savedEntry(j.id)" class="badge bg-emerald-500/10 text-emerald-fg">
-            Saved ✓{{ savedEntry(j.id)?.resume ? ` with ${savedEntry(j.id)?.resume?.label}` : '' }}
-          </span>
           <button
-            v-else-if="picking !== j.id"
+            v-if="!savedEntry(j.id) && picking !== j.id"
             class="btn-secondary btn-sm"
             :disabled="saving === j.id"
             @click="startSave(j)"
           >
-            {{ saving === j.id ? 'Saving…' : 'Save to applications' }}
+            {{ saving === j.id ? 'Saving…' : 'Save' }}
           </button>
-          <a :href="j.applyUrl" target="_blank" rel="noopener" class="link ml-auto text-sm"
+          <a
+            v-if="j.applyUrl"
+            :href="j.applyUrl"
+            target="_blank"
+            rel="noopener"
+            class="btn-ghost btn-sm text-accent sm:ml-auto"
             >View posting ↗</a
           >
         </div>
@@ -209,11 +223,11 @@ onMounted(() => {
           </p>
           <div v-else>
             <label class="field-label" :for="`resume-${j.id}`">Which resume will you send?</label>
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="actions">
               <select
                 :id="`resume-${j.id}`"
                 v-model="resumeId"
-                class="input w-auto max-w-full min-w-0 py-1.5"
+                class="input w-full max-w-full min-w-0 basis-full sm:w-auto sm:basis-auto sm:py-1.5"
               >
                 <option v-for="r in resumes" :key="r.id" :value="r.id">{{ r.label }}</option>
               </select>

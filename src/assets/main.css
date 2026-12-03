@@ -5,6 +5,8 @@
  * Use these classes instead of one-off utility stacks so every page looks the same:
  *   layout   .page-header .page-title .page-subtitle .card .card-title .section-label
  *   actions  .btn-primary .btn-secondary .btn-ghost .btn-danger .btn-sm .link
+ *            .actions (button row: buttons share the width on phones)
+ *            .chip-scroll (one swipeable row of chips on phones, wraps on wider screens)
  *   forms    .field-label .input
  *   status   .badge (+ colour utilities) .chip .chip-active
  *   messages .alert-error .alert-warn .alert-info .alert-success
@@ -109,16 +111,16 @@
 @layer components {
   /* ---------- layout ---------- */
   .page-header {
-    @apply mb-6 flex flex-wrap items-end justify-between gap-3;
+    @apply mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 sm:mb-6;
   }
   .page-title {
-    @apply text-2xl font-semibold tracking-tight text-fg;
+    @apply text-[22px] leading-tight font-semibold tracking-tight text-fg sm:text-2xl;
   }
   .page-subtitle {
     @apply mt-1 text-sm text-fg-subtle;
   }
   .card {
-    @apply rounded-xl border border-line bg-surface p-5 shadow-(--card-shadow);
+    @apply rounded-xl border border-line bg-surface p-4 shadow-(--card-shadow) sm:p-5;
   }
   .card-title {
     @apply text-base font-semibold text-fg;
@@ -132,7 +134,7 @@
   .btn-secondary,
   .btn-ghost,
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors select-none disabled:cursor-not-allowed disabled:opacity-50 sm:py-2;
   }
   .btn-primary {
     @apply bg-brand-600 text-white shadow-sm shadow-brand-900/25 hover:bg-brand-500 disabled:hover:bg-brand-600;
@@ -147,7 +149,10 @@
     @apply text-red-fg hover:bg-red-500/10;
   }
   .btn-sm {
-    @apply px-3 py-1.5 text-xs;
+    @apply px-3 py-2 text-xs sm:py-1.5;
+  }
+  .actions {
+    @apply flex flex-wrap items-center gap-2 *:grow sm:*:grow-0;
   }
   .link {
     @apply font-medium text-accent hover:text-accent-strong hover:underline;
@@ -169,7 +174,10 @@
     @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium;
   }
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-sm text-fg-muted transition-colors hover:border-brand-400/40 hover:text-accent;
+    @apply inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm whitespace-nowrap text-fg-muted transition-colors hover:border-brand-400/40 hover:text-accent sm:py-1;
+  }
+  .chip-scroll {
+    @apply -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden;
   }
   .chip-active {
     @apply border-brand-600 bg-brand-600 text-white hover:border-brand-600 hover:text-white;

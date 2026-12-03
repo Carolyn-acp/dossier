@@ -52,7 +52,7 @@ async function submit() {
 
 <template>
   <div
-    class="relative flex min-h-screen flex-col items-center justify-center bg-[radial-gradient(ellipse_at_top,var(--color-glow),transparent_65%)] px-4"
+    class="relative flex min-h-screen flex-col items-center justify-center bg-[radial-gradient(ellipse_at_top,var(--color-glow),transparent_65%)] px-4 py-12"
   >
     <ThemeToggle class="absolute top-4 right-4" />
     <div class="mb-8 text-center">
@@ -63,7 +63,7 @@ async function submit() {
       </p>
     </div>
 
-    <form class="card w-full max-w-sm space-y-4 p-6" @submit.prevent="submit">
+    <form class="card w-full max-w-sm space-y-4 p-5 sm:p-6" @submit.prevent="submit">
       <h1 class="text-lg font-semibold">
         {{ mode === 'signin' ? 'Sign in' : 'Create your account' }}
       </h1>
