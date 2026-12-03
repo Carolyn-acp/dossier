@@ -363,7 +363,7 @@ const taggedKeywords = computed(
           </div>
         </section>
 
-        <div class="grid gap-6 lg:grid-cols-5">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
           <!-- Missing keywords -->
           <section class="card h-fit lg:col-span-2">
             <h2 class="card-title mb-4">
@@ -455,7 +455,7 @@ const taggedKeywords = computed(
           </section>
         </div>
 
-        <div class="grid gap-6 lg:grid-cols-2">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <!-- Tailored resume -->
           <section class="card h-fit">
             <h2 class="card-title">Tailored resume</h2>

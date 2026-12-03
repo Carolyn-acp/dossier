@@ -141,7 +141,7 @@ onMounted(() => {
     </div>
 
     <form
-      class="card grid gap-3 sm:flex sm:flex-wrap sm:items-end"
+      class="card grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end"
       role="search"
       @submit.prevent="search"
     >

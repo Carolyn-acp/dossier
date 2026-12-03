@@ -117,7 +117,7 @@ onMounted(loadSaved)
       </div>
     </div>
 
-    <div class="grid gap-6 lg:grid-cols-3">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <!-- Add a resume -->
       <section class="card space-y-4 lg:col-span-2">
         <h2 class="card-title">Add a resume</h2>

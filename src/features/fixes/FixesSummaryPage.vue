@@ -61,7 +61,7 @@ const importanceClass: Record<string, string> = {
       </div>
 
       <template v-else>
-        <section v-if="top" class="grid gap-4 sm:grid-cols-3">
+        <section v-if="top" class="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div
             class="card border-brand-500/30 bg-gradient-to-br from-brand-700 to-brand-900 text-white sm:col-span-2"
           >
