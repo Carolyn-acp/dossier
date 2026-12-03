@@ -46,6 +46,8 @@ cp supabase/.env.example supabase/.env     # fill in the values
 supabase secrets set --env-file supabase/.env
 # or one at a time:
 supabase secrets set LLM_PROVIDER=anthropic LLM_API_KEY=sk-ant-... LLM_MODEL=claude-opus-5-5
+# or Groq's free tier (key from https://console.groq.com/keys):
+supabase secrets set LLM_PROVIDER=groq LLM_API_KEY=gsk_... LLM_MODEL=openai/gpt-oss-120b
 supabase secrets set ADZUNA_APP_ID=... ADZUNA_APP_KEY=...
 ```
 
