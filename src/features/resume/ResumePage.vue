@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { parseResume } from '@/lib/api'
 import { extractPdfText } from '@/lib/pdf'
 import ResumeDownloadButtons from '@/components/ResumeDownloadButtons.vue'
+import DeleteResumeDialog from './DeleteResumeDialog.vue'
 import type { ParsedResume } from '@/types/schemas'
 
 const rawText = ref('')
@@ -16,6 +17,15 @@ const saved = ref<
 >([])
 const detail = ref<HTMLElement | null>(null)
 const route = useRoute()
+const confirmingDelete = ref(false)
+const notice = ref('')
+
+async function onDeleted(id: string) {
+  const label = saved.value.find((r) => r.id === id)?.label ?? resume.value?.label ?? 'Resume'
+  if (resume.value?.id === id) resume.value = null
+  notice.value = `Deleted “${label}”.`
+  await loadSaved()
+}
 
 async function loadSaved() {
   const { data } = await supabase
@@ -27,6 +37,7 @@ async function loadSaved() {
 
 async function openSaved(id: string) {
   error.value = ''
+  notice.value = ''
   const { data, error: err } = await supabase.from('resumes').select('*').eq('id', id).single()
   if (err || !data) {
     error.value = err?.message ?? 'Resume not found'
@@ -190,6 +201,7 @@ onMounted(async () => {
       <!-- Saved resumes -->
       <section class="card h-fit">
         <h2 class="card-title mb-3">Saved resumes</h2>
+        <p v-if="notice" class="alert-success mb-3" role="status">{{ notice }}</p>
         <p v-if="!saved.length" class="text-sm text-fg-subtle">
           None yet. Upload one, or
           <RouterLink to="/resume/builder" class="link">build one from scratch</RouterLink>.
@@ -227,6 +239,7 @@ onMounted(async () => {
 
     <!-- Parsed resume -->
     <section v-if="resume" ref="detail" class="card scroll-mt-20 space-y-6">
+      <DeleteResumeDialog v-model:open="confirmingDelete" :resume="resume" @deleted="onDeleted" />
       <div class="border-b border-line pb-4">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <p class="text-xl font-semibold text-fg">
@@ -251,6 +264,7 @@ onMounted(async () => {
               v-if="resume.experience.length || resume.education.length"
               :resume="resume"
             />
+            <button class="btn-danger btn-sm" @click="confirmingDelete = true">Delete</button>
           </div>
         </div>
         <p class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-fg-subtle">
