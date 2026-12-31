@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Confirmation for deleting a saved resume. Shows what else is affected first, and explains
 // what to do when an application still uses the resume (the database blocks that delete).
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { errorMessage } from '@/features/fixes/data'
 import { deleteResume, getDeleteImpact, type DeleteImpact } from './data'
@@ -55,6 +55,28 @@ async function confirm() {
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
+/** What the delete affects, as plain sentences. */
+const summary = computed(() => {
+  const i = impact.value
+  if (!i) return ''
+  const alsoDeleted = [
+    i.matches && plural(i.matches, 'saved job match score'),
+    i.fixSuggestions &&
+      `${plural(i.fixSuggestions, 'fix suggestion')} (including any cover letters written there)`,
+  ].filter(Boolean)
+  let text = 'This permanently deletes the resume and the layout style saved for it in this browser'
+  text += alsoDeleted.length ? `, along with ${alsoDeleted.join(' and ')}.` : '.'
+  const copies = i.tailoredCopies
+  if (copies.length) {
+    const names = copies.map((c) => `“${c.label}”`).join(', ')
+    text +=
+      copies.length === 1
+        ? ` The tailored copy made from it, ${names}, will be kept as a base resume.`
+        : ` The ${copies.length} tailored copies made from it (${names}) will be kept as base resumes.`
+  }
+  return `${text} This can't be undone.`
+})
 const STATUS: Record<string, string> = {
   saved: 'Saved',
   prepared: 'Prepared',
@@ -113,25 +135,7 @@ const STATUS: Record<string, string> = {
 
       <!-- Can delete -->
       <template v-else-if="impact">
-        <p class="text-sm text-fg-muted">
-          This permanently deletes the resume. It can't be undone.
-        </p>
-        <ul class="list-disc space-y-1 pl-5 text-sm text-fg-muted">
-          <li v-if="impact.matches">
-            {{ plural(impact.matches, 'saved job match score') }} will be deleted.
-          </li>
-          <li v-if="impact.fixSuggestions">
-            {{ plural(impact.fixSuggestions, 'fix suggestion') }} (including any cover letters
-            written there) will be deleted.
-          </li>
-          <li v-if="impact.tailoredCopies.length">
-            {{ plural(impact.tailoredCopies.length, 'tailored copy', 'tailored copies') }} made from
-            it will be kept and listed as base resumes:
-            <span class="text-fg">{{ impact.tailoredCopies.map((c) => c.label).join(', ') }}</span
-            >.
-          </li>
-          <li>Its layout style saved in this browser will be removed.</li>
-        </ul>
+        <p class="text-sm text-fg-muted">{{ summary }}</p>
         <p v-if="error" class="alert-error">{{ error }}</p>
         <div class="actions justify-end">
           <button class="btn-secondary" :disabled="deleting" @click="open = false">Cancel</button>
