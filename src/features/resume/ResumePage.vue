@@ -4,7 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { parseResume } from '@/lib/api'
 import { extractPdfText } from '@/lib/pdf'
-import { useResumePdf } from '@/composables/useResumePdf'
+import ResumeDownloadButtons from '@/components/ResumeDownloadButtons.vue'
 import type { ParsedResume } from '@/types/schemas'
 
 const rawText = ref('')
@@ -15,7 +15,6 @@ const saved = ref<
   { id: string; label: string; created_at: string; base_resume_id: string | null }[]
 >([])
 const detail = ref<HTMLElement | null>(null)
-const pdf = useResumePdf()
 const route = useRoute()
 
 async function loadSaved() {
@@ -248,17 +247,12 @@ onMounted(async () => {
             >
               Duplicate as new base
             </RouterLink>
-            <button
+            <ResumeDownloadButtons
               v-if="resume.experience.length || resume.education.length"
-              class="btn-secondary btn-sm"
-              :disabled="pdf.busy.value"
-              @click="pdf.download(resume)"
-            >
-              {{ pdf.busy.value ? 'Creating PDF…' : 'Download PDF' }}
-            </button>
+              :resume="resume"
+            />
           </div>
         </div>
-        <p v-if="pdf.error.value" class="alert-error mt-2">{{ pdf.error.value }}</p>
         <p class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-fg-subtle">
           <span
             v-for="c in [
