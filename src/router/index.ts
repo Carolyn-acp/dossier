@@ -21,6 +21,17 @@ const router = createRouter({
           name: 'resume',
           component: () => import('@/features/resume/ResumePage.vue'),
         },
+        {
+          path: 'resume/builder',
+          name: 'resume-builder',
+          component: () => import('@/features/resume/builder/ResumeBuilderPage.vue'),
+        },
+        {
+          path: 'resume/builder/:id',
+          name: 'resume-builder-edit',
+          component: () => import('@/features/resume/builder/ResumeBuilderPage.vue'),
+          props: true,
+        },
         { path: 'jobs', name: 'jobs', component: () => import('@/features/jobs/JobsPage.vue') },
         {
           path: 'fixes',

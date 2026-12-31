@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { parseResume } from '@/lib/api'
 import { extractPdfText } from '@/lib/pdf'
@@ -10,14 +11,17 @@ const rawText = ref('')
 const loading = ref(false)
 const error = ref('')
 const resume = ref<ParsedResume | null>(null)
-const saved = ref<{ id: string; label: string; created_at: string }[]>([])
+const saved = ref<
+  { id: string; label: string; created_at: string; base_resume_id: string | null }[]
+>([])
 const detail = ref<HTMLElement | null>(null)
 const pdf = useResumePdf()
+const route = useRoute()
 
 async function loadSaved() {
   const { data } = await supabase
     .from('resumes')
-    .select('id,label,created_at')
+    .select('id,label,created_at,base_resume_id')
     .order('created_at', { ascending: false })
   saved.value = data ?? []
 }
@@ -105,7 +109,11 @@ async function submit() {
   }
 }
 
-onMounted(loadSaved)
+onMounted(async () => {
+  await loadSaved()
+  // The builder links back here with ?open=<id> after saving.
+  if (typeof route.query.open === 'string') await openSaved(route.query.open)
+})
 </script>
 
 <template>
@@ -114,9 +122,11 @@ onMounted(loadSaved)
       <div>
         <h1 class="page-title">Resume</h1>
         <p class="page-subtitle">
-          Upload your resume once. Dossier turns it into structured data for matching and fixes.
+          Upload your resume, or build one here. Dossier turns it into structured data for matching
+          and fixes.
         </p>
       </div>
+      <RouterLink to="/resume/builder" class="btn-primary">+ Build a resume</RouterLink>
     </div>
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -181,7 +191,10 @@ onMounted(loadSaved)
       <!-- Saved resumes -->
       <section class="card h-fit">
         <h2 class="card-title mb-3">Saved resumes</h2>
-        <p v-if="!saved.length" class="text-sm text-fg-subtle">None yet.</p>
+        <p v-if="!saved.length" class="text-sm text-fg-subtle">
+          None yet. Upload one, or
+          <RouterLink to="/resume/builder" class="link">build one from scratch</RouterLink>.
+        </p>
         <ul class="-mx-2 space-y-1">
           <li v-for="r in saved" :key="r.id">
             <button
@@ -189,11 +202,20 @@ onMounted(loadSaved)
               :class="resume?.id === r.id ? 'bg-brand-500/10' : ''"
               @click="openSaved(r.id)"
             >
-              <span
-                class="block truncate text-sm font-medium"
-                :class="resume?.id === r.id ? 'text-accent' : 'text-fg'"
-                >{{ r.label }}</span
-              >
+              <span class="flex items-center gap-2">
+                <span
+                  class="min-w-0 truncate text-sm font-medium"
+                  :class="resume?.id === r.id ? 'text-accent' : 'text-fg'"
+                  >{{ r.label }}</span
+                >
+                <span
+                  class="badge shrink-0 px-1.5! py-0! text-[10px]"
+                  :class="
+                    r.base_resume_id ? 'bg-surface-2 text-fg-subtle' : 'bg-brand-500/10 text-accent'
+                  "
+                  >{{ r.base_resume_id ? 'Tailored' : 'Base' }}</span
+                >
+              </span>
               <span class="flex items-center justify-between gap-2 text-xs">
                 <span class="text-fg-subtle">{{ new Date(r.created_at).toLocaleString() }}</span>
                 <span class="font-medium text-accent">View →</span>
@@ -211,14 +233,30 @@ onMounted(loadSaved)
           <p class="text-xl font-semibold text-fg">
             {{ resume.contact.name || '(no name found)' }}
           </p>
-          <button
-            v-if="resume.experience.length || resume.education.length"
-            class="btn-secondary btn-sm"
-            :disabled="pdf.busy.value"
-            @click="pdf.download(resume)"
-          >
-            {{ pdf.busy.value ? 'Creating PDF…' : 'Download PDF' }}
-          </button>
+          <div class="actions">
+            <RouterLink :to="`/resume/builder/${resume.id}`" class="btn-secondary btn-sm">
+              {{
+                resume.experience.length || resume.education.length
+                  ? 'Edit'
+                  : 'Fill in with the builder'
+              }}
+            </RouterLink>
+            <RouterLink
+              :to="{ path: '/resume/builder', query: { from: resume.id } }"
+              class="btn-secondary btn-sm"
+              title="Copy this resume into the builder and save it as a new base resume"
+            >
+              Duplicate as new base
+            </RouterLink>
+            <button
+              v-if="resume.experience.length || resume.education.length"
+              class="btn-secondary btn-sm"
+              :disabled="pdf.busy.value"
+              @click="pdf.download(resume)"
+            >
+              {{ pdf.busy.value ? 'Creating PDF…' : 'Download PDF' }}
+            </button>
+          </div>
         </div>
         <p v-if="pdf.error.value" class="alert-error mt-2">{{ pdf.error.value }}</p>
         <p class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-fg-subtle">

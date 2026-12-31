@@ -29,7 +29,7 @@ export function resumeFromRow(r: Row): ParsedResume {
   }
 }
 
-function resumeToRow(resume: Omit<ParsedResume, 'id' | 'createdAt'>): Row {
+export function resumeToRow(resume: Omit<ParsedResume, 'id' | 'createdAt'>): Row {
   return {
     user_id: resume.userId,
     label: resume.label,
