@@ -4,7 +4,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { useResumePdf } from '@/composables/useResumePdf'
+import ResumeDownloadButtons from '@/components/ResumeDownloadButtons.vue'
+import { loadStyle } from '@/lib/resumeStyle'
 import { errorMessage } from '@/features/fixes/data'
 import { resumeToText } from '@/features/fixes/tailor'
 import type { ParsedResume } from '@/types/schemas'
@@ -31,7 +32,6 @@ const props = defineProps<{ id?: string }>()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const pdf = useResumePdf()
 
 const draft = ref<Draft>(emptyDraft())
 const loading = ref(true)
@@ -220,15 +220,17 @@ const previewUrl = ref('')
 const previewError = ref('')
 const showPreview = ref(true)
 let previewTimer: ReturnType<typeof setTimeout> | undefined
+/** Bumped when the layout style is saved, so the preview re-renders with it. */
+const styleVersion = ref(0)
 watch(
-  [draft, showPreview],
+  [draft, showPreview, styleVersion],
   () => {
     if (!showPreview.value || loading.value) return
     clearTimeout(previewTimer)
     previewTimer = setTimeout(async () => {
       try {
         const { resumeToPdf } = await import('@/lib/resumePdf')
-        const bytes = await resumeToPdf(asResume())
+        const bytes = await resumeToPdf(asResume(), loadStyle(asResume()))
         const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }))
         if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
         previewUrl.value = url
@@ -321,7 +323,8 @@ const formatTime = (iso: string) =>
           {{ existing ? 'Edit resume' : 'Build a resume' }}
         </h1>
         <p class="page-subtitle">
-          Fill in each section. The preview on the right is exactly what “Download PDF” gives you.
+          Fill in each section. The preview shows exactly what “Download PDF” gives you; use
+          “Customise layout” to change the template.
         </p>
       </div>
     </div>
@@ -382,13 +385,12 @@ const formatTime = (iso: string) =>
               >
                 Save as new base resume
               </button>
-              <button
-                class="btn-secondary"
-                :disabled="pdf.busy.value"
-                @click="pdf.download(asResume())"
-              >
-                {{ pdf.busy.value ? 'Creating PDF…' : 'Download PDF' }}
-              </button>
+              <ResumeDownloadButtons
+                :resume="asResume()"
+                :small="false"
+                :can-save-for-resume="!!existing"
+                @style-saved="styleVersion++"
+              />
             </div>
             <p class="text-xs text-fg-subtle">
               <template v-if="dirty">
@@ -412,7 +414,6 @@ const formatTime = (iso: string) =>
             >View it</RouterLink
           >
         </p>
-        <p v-if="pdf.error.value" class="alert-error">{{ pdf.error.value }}</p>
       </section>
 
       <p v-if="isTailored" class="alert-warn">

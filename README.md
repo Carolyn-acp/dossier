@@ -69,7 +69,7 @@ supabase functions deploy            # deploys every function in supabase/functi
 
 Every function requires a signed-in user's JWT, which `supabase.functions.invoke` sends automatically.
 Local testing: `supabase functions serve --env-file supabase/.env`.
-Unit tests (no Deno needed): `node --test supabase/functions/generate-fixes/logic.test.ts src/features/applications/__tests__/status.test.ts src/features/resume/__tests__/draft.test.ts`.
+Unit tests (no Deno needed): `node --test supabase/functions/generate-fixes/logic.test.ts src/features/applications/__tests__/status.test.ts src/features/resume/__tests__/draft.test.ts src/lib/__tests__/resumeStyle.test.ts`.
 
 Smoke test from the browser console once you're signed in:
 `(await import('/src/lib/api.ts')).pingLLM().then(console.log)`

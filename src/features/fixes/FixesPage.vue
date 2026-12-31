@@ -24,7 +24,7 @@ import { useApplicationsStore } from '@/features/applications/store'
 import { suggestedAnswers } from '@/features/applications/status'
 import { useFixesStore } from './store'
 import { applyRewrites, resumeToText, rewriteKey } from './tailor'
-import { useResumePdf } from '@/composables/useResumePdf'
+import ResumeDownloadButtons from '@/components/ResumeDownloadButtons.vue'
 
 type BulletRewrite = FixSuggestion['bulletRewrites'][number]
 
@@ -259,8 +259,6 @@ watch(() => props.jobId, loadPage, { immediate: true })
 
 // ---------- utils ----------
 
-const pdf = useResumePdf()
-
 const copied = ref('')
 async function copy(text: string, what: string) {
   await navigator.clipboard.writeText(text)
@@ -485,16 +483,8 @@ const taggedKeywords = computed(
               >
                 {{ copied === 'resume' ? 'Copied ✓' : 'Copy as text' }}
               </button>
-              <button
-                v-if="tailored"
-                class="btn-secondary btn-sm"
-                :disabled="pdf.busy.value"
-                @click="pdf.download(tailored.resume)"
-              >
-                {{ pdf.busy.value ? 'Creating PDF…' : 'Download PDF' }}
-              </button>
+              <ResumeDownloadButtons v-if="tailored" :resume="tailoredSaved ?? tailored.resume" />
             </div>
-            <p v-if="pdf.error.value" class="alert-error mt-3">{{ pdf.error.value }}</p>
             <p v-if="tailoredSaved" class="alert-success mt-3">
               Saved as “{{ tailoredSaved.label }}”.
             </p>
