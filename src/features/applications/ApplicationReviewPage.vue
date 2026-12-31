@@ -7,6 +7,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import type { ApplicationStatus, ParsedResume } from '@/types/schemas'
 import { errorMessage, listResumes } from '@/features/fixes/data'
 import { resumeToText } from '@/features/fixes/tailor'
+import { useResumePdf } from '@/composables/useResumePdf'
 import { useApplicationsStore } from './store'
 import {
   confirmReview,
@@ -198,6 +199,8 @@ function addCommonQuestions() {
   draft.value.answers.push(...extra)
 }
 
+const pdf = useResumePdf()
+
 const copied = ref('')
 async function copy(text: string, what: string) {
   await navigator.clipboard.writeText(text)
@@ -322,7 +325,16 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
             >
               {{ copied === 'resume' ? 'Copied ✓' : 'Copy as text' }}
             </button>
+            <button
+              v-if="selectedResume"
+              class="btn-secondary btn-sm"
+              :disabled="pdf.busy.value"
+              @click="pdf.download(selectedResume)"
+            >
+              {{ pdf.busy.value ? 'Creating PDF…' : 'Download PDF' }}
+            </button>
           </div>
+          <p v-if="pdf.error.value" class="alert-error mt-3">{{ pdf.error.value }}</p>
           <pre
             v-if="showResume"
             class="mt-3 max-h-80 overflow-auto rounded-lg border border-line bg-surface-2 p-4 text-xs leading-relaxed whitespace-pre-wrap text-fg-muted"
@@ -497,7 +509,9 @@ const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '')
 
         <template v-else-if="locked">
           <p class="alert-success">✓ Submitted {{ fmt(app.submittedAt) }}</p>
-          <div class="flex flex-col gap-3 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+          <div
+            class="flex flex-col gap-3 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:gap-4"
+          >
             <label class="flex items-center gap-2 text-fg-muted" for="outcome">
               Outcome
               <select

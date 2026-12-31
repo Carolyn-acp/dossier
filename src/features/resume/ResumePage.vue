@@ -3,6 +3,7 @@ import { nextTick, onMounted, ref } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { parseResume } from '@/lib/api'
 import { extractPdfText } from '@/lib/pdf'
+import { useResumePdf } from '@/composables/useResumePdf'
 import type { ParsedResume } from '@/types/schemas'
 
 const rawText = ref('')
@@ -11,6 +12,7 @@ const error = ref('')
 const resume = ref<ParsedResume | null>(null)
 const saved = ref<{ id: string; label: string; created_at: string }[]>([])
 const detail = ref<HTMLElement | null>(null)
+const pdf = useResumePdf()
 
 async function loadSaved() {
   const { data } = await supabase
@@ -205,14 +207,27 @@ onMounted(loadSaved)
     <!-- Parsed resume -->
     <section v-if="resume" ref="detail" class="card scroll-mt-20 space-y-6">
       <div class="border-b border-line pb-4">
-        <p class="text-xl font-semibold text-fg">
-          {{ resume.contact.name || '(no name found)' }}
-        </p>
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <p class="text-xl font-semibold text-fg">
+            {{ resume.contact.name || '(no name found)' }}
+          </p>
+          <button
+            v-if="resume.experience.length || resume.education.length"
+            class="btn-secondary btn-sm"
+            :disabled="pdf.busy.value"
+            @click="pdf.download(resume)"
+          >
+            {{ pdf.busy.value ? 'Creating PDF…' : 'Download PDF' }}
+          </button>
+        </div>
+        <p v-if="pdf.error.value" class="alert-error mt-2">{{ pdf.error.value }}</p>
         <p class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-fg-subtle">
           <span
-            v-for="c in [resume.contact.email, resume.contact.phone, resume.contact.location].filter(
-              Boolean,
-            )"
+            v-for="c in [
+              resume.contact.email,
+              resume.contact.phone,
+              resume.contact.location,
+            ].filter(Boolean)"
             :key="c"
             class="min-w-0 break-all"
             >{{ c }}</span
